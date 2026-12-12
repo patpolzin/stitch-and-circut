@@ -1,7 +1,8 @@
 # Stitch & Circuit · Yarnbound
 
 Steer Stitch through six knitted worlds with Circuit. Start in **Buttonwood
-Meadow** or pick **Endless Weave** for a shuffled one-thread challenge.
+Meadow** or pick **Infinite Tapestry** to choose routes and temporary patterns.
+Classic **Endless Weave** remains available on the title screen.
 This is the home of the TypeScript game. The existing Flutter prototype in
 `../game` has separate code and saves.
 
@@ -37,11 +38,15 @@ Changing the port or browser creates a separate save.
   you jump or tap again. On a handle, Yarn becomes Tug.
 - Tap Circuit to wait or follow. Swipe from Circuit to a shelf, then jump
   from the helmet. You can steer through a catch.
+- With no lit ring, hold Yarn for a beat. Release while running for a
+  slingshot, beside a braced friend for a toss or further apart on level
+  ground for a bridge. Jump off the bridge for extra height. Hold Yarn
+  while descending for a parasol. Practice from Circle → Playground.
 - Visit the village for stories and patterns. Try on a piece in Wardrobe
   before spending earned buttons. Map opens the daily run, time trials,
   remixes and Mending Room.
 
-See [controls](docs/YARNBOUND.md), [review evidence](docs/EVERGREEN.md),
+See [controls](docs/YARNBOUND.md), [review evidence](docs/TAPESTRY.md),
 [release notes](docs/YARNBOUND-RELEASE-NOTES.md), [device QA](docs/YARNBOUND-DEVICE-QA.md)
 and [hall integration](docs/YARNBOUND-PORT-PLAN.md). All player progress
 stays local. The room preview is for loopback or trusted private Wi-Fi.

@@ -191,3 +191,37 @@ provenance or deployment. The Circuit turnaround informed procedural art.
   to fun, thermal limits and actual retention remain open. The real
   deployment, public room security and remaining D-A8 work are documented
   in the port plan. No public service was enabled.
+
+## Infinite Tapestry · 12 December 2026
+
+The owner requested the complete follow-up pass in the dedicated game
+repository on a separate review branch. Work is in yarnbound/ on
+codex/yarnbound-tapestry, based on Evergreen 3effce4. This supersedes
+the original instruction to branch each arcade phase from gameplay-polish.
+No changes to arcade, the Flutter app, golden files or existing assertions.
+Game Development Studio guidance and six specialists covered movement,
+level routes, guardians, ghost races, expedition play and village. The
+unavailable /agents bundle and capture CLI were covered by local simulations,
+browser hooks and Playwright as on Evergreen.
+
+- Added precision swings, momentum, team moves, Circuit's favorite moves
+  and reactions, six paired routes, six hidden rooms and 18 ribbons.
+  Added four guardians with rush, nine village errands, a seasonal garden,
+  race links and splits, and a continuing expedition with two paths,
+  24 room designs, eight temporary patterns and four weekly rules.
+  Classic Endless Weave and adventure saves stay separate.
+- The PEARL ring strategy won 24 of 36 comparisons, up from two. All
+  48 optional-route simulations cleared without deaths. All 61 suites
+  and 1,805 checks passed from a clean archive. Each of the 27 built
+  files matched. Touch, solo offline, two-seat room, hall, guardian,
+  ghost and ribbon checks passed. An expedition test lost its thread
+  on the ground-level entrance. Climbing the safe shelves brought both
+  phone profiles to stretch five with matching replays.
+- A scripted 600.01 s Pixel 7 visit had 27 clears, 22 catches and one
+  death near the Spoolworks press (0.107 per active minute). First save
+  3.75 s and Meadow clear 19.38 s. An earlier driver stalled on a rapid
+  pointer reversal. Reproduced and corrected. See docs/TAPESTRY.md.
+- Next profile 19 frames above 10 ms out of 1,043 and observe newcomers
+  on hardware. Human enjoyment, retention, iOS, thermal behavior, remote
+  network quality and the full D-A8 migration remain unverified or open.
+  No paid APIs, new third-party assets, deployment or merge.

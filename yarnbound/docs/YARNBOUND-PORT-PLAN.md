@@ -6,7 +6,9 @@ catalog disabled until the owner approves the remaining release gates.
 
 ## Source of truth
 
-Use [patpolzin/stitch-and-circut, codex/yarnbound-evergreen](https://github.com/patpolzin/stitch-and-circut/tree/codex/yarnbound-evergreen/yarnbound).
+Use [patpolzin/stitch-and-circut, codex/yarnbound-tapestry](https://github.com/patpolzin/stitch-and-circut/tree/codex/yarnbound-tapestry/yarnbound).
+This review continues from Evergreen at `3effce4`. See the
+[playtest report](TAPESTRY.md) for the new modes and compatibility notes.
 The dedicated repository starts at its own `main` commit `6f338cc`.
 Commit `cb21330` brings the standalone TypeScript game from `ccdb05c` into
 `yarnbound/`. The existing Flutter project stays separate. Review this branch
@@ -110,7 +112,8 @@ Keep all golden fixtures and tests intact.
   in Node for duets and in a worker for replay verification. Move live stepping
   to the worker and prove parity before marking D-A8 complete. PixiJS renders
   light sprites with a Canvas2D world and fallback. Six LDtk IntGrids provide
-  terrain. Mechanism definitions and the two optional rooms remain TypeScript.
+  terrain. The new routes, optional rooms, guardians and expedition layouts use
+  TypeScript alongside the existing IntGrids.
   Complete the renderer and entity migration or record an owner-approved ADR
   amendment. No DDNet source or assets were imported. Treat any future physics
   port in Execution_Plan as a separate change with license review and NOTICE.

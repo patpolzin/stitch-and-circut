@@ -1,6 +1,6 @@
 # Yarnbound · Phone release checklist
 
-**Hardware sign-off is pending.** The [current report](EVERGREEN.md) covers Chromium emulation. The 60 fps tier still has slow frames. Test Safari on the phones below. Keep the release in review until the
+**Hardware sign-off is pending.** The [current report](TAPESTRY.md) covers Chromium emulation. The 60 fps tier still has slow frames. Test Safari on the phones below. Keep the release in review until the
 owner has checked the results, including any original device that showed a bug.
 
 | Real phone | Browser | Portrait | Landscape | Installed app | 10 min play |
@@ -157,3 +157,27 @@ Pair phones. Keep invitation links private and stop the server after testing.
 [Pointer event capture and cancellation](https://www.w3.org/TR/pointerevents2/)
 and [Safari touch styling](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariCSSRef/Articles/StandardCSSProperties.html)
 are useful references for reproducing touch issues.
+
+## Tapestry review on a physical phone
+
+- [ ] Give a first-time player ten minutes. Record the first moment they
+  describe as fun, a save they noticed, losses per active minute and the
+  first thing they choose after the result. Avoid naming a destination.
+- [ ] In Playground stand together, hold Yarn and release. Try a toss in
+  both seats. Steer away or jump to decline. Cancel a charge by
+  backgrounding. Confirm no launch or stuck finger after returning.
+- [ ] Check the parasol, trampoline, relay and close releases near the
+  bottom of the swing. Repeat with sound off, mirrored controls, large
+  text, reduced motion, toggle reeling and no vibration support.
+- [ ] Try the Meadow spindle both ways. Finish, reload offline and check
+  both ribbons. Verify the next course opens even on a lower-route clear.
+- [ ] Follow both Tapestry forks across separate attempts, wear three
+  patterns, swap one, leave at a loom, then reopen. Restore a guardian,
+  reach stretch five and lose a thread. Verify the next run starts fresh.
+- [ ] Restore a village home, plant the festival flowers and talk to
+  Circuit. Verify a previous save keeps cosmetics, letters and progress.
+- [ ] Finish a trial and open its ghost link on a second phone. Confirm
+  all four split markers, retry, clipboard denial and the offline path
+  after first load. Check that room invitations remain separate.
+- [ ] Repeat Boss rush and let both partners try each handle. Record
+  perceived input delay, hot frames, readability and battery loss.
