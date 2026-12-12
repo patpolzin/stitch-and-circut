@@ -1,6 +1,8 @@
 # Yarnbound · Phone release checklist
 
-**Hardware sign-off is pending.** The [current report](TAPESTRY.md) covers Chromium emulation. The 60 fps tier still has slow frames. Test Safari on the phones below. Keep the release in review until the
+**Hardware sign-off is pending.** Start with the [five-minute iPhone route](FIRST-SWING.md)
+for the first ring, catch and fork. The [Tapestry report](TAPESTRY.md) covers
+the longer Chromium runs. The 60 fps tier still has slow frames. Test Safari on the phones below. Keep the release in review until the
 owner has checked the results, including any original device that showed a bug.
 
 | Real phone | Browser | Portrait | Landscape | Installed app | 10 min play |

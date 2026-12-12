@@ -225,3 +225,22 @@ browser hooks and Playwright as on Evergreen.
   on hardware. Human enjoyment, retention, iOS, thermal behavior, remote
   network quality and the full D-A8 migration remain unverified or open.
   No paid APIs, new third-party assets, deployment or merge.
+
+## 2026-12-12 · First swing · codex/yarnbound-first-swing
+
+- Continued Infinite Tapestry at 065445a. Reproduced a held Yarn-to-Jump
+  slide on tick 48 that lit Jump but missed the sling. Kept the pending
+  slide on its original pointer until the existing jump buffer is spent,
+  canceled or used on the first pin catch. No new movement rules, art,
+  rooms, checkpoint changes, golden updates or deployment.
+- Chromium and WebKit at 390 × 664, DPR 3, showed the first pin unobscured
+  for 24 eligible ticks. The fixed launch matched the old on-time control
+  for all 252 remaining ticks. Circuit caught Stitch at 4.18 s, zero
+  losses. W2971 reached its fork in 901 ticks in both builds and engines.
+- Build, 61 suites / 1,823 checks, both phone profiles, room checks and
+  the new cross-engine comparison passed. Game-playtest and platformer
+  guided the review. No repo rule conflicts.
+- [Evidence and five-minute device route](docs/FIRST-SWING.md). WebKit
+  host frame pacing is uneven. Verify Safari touch comfort, frame timing
+  and enjoyment on hardware. Independent double taps during flight and
+  live HUD refresh cadence are unchanged.

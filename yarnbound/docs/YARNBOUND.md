@@ -49,9 +49,12 @@ pull through a wall or water, drag its rescuer off their footing, or haul a
 partner who is holding their own scenery anchor. Separated players reconnect
 when they are back within reach. No positions are teleported by the agent.
 
-Sliding from Yarn onto Jump or jumping while suspended from a pin gives an upward sling and releases only the
-grapple. Earned horizontal momentum survives while steering in its direction;
-steering against it brakes. The buddy line remains available during the sling.
+Sliding from Yarn onto Jump or jumping while suspended from a pin gives an
+upward sling and releases only the grapple. If you slide just before the line
+reaches a ring, keep the same thumb on Jump. The existing jump buffer carries
+the slide through the catch. Lifting before the catch cancels that early sling.
+Steering forward preserves momentum. Steering against it brakes.
+The buddy line remains available during the sling.
 Assisted aiming highlights an unobstructed ring within actual yarn
 reach. The touch controls use per-pointer capture and source-aware button
 states, preserve taps between physics ticks, and clear on blur/cancel/unmount.
