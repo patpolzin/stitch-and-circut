@@ -1,0 +1,72 @@
+/* Decorative tally. The platform, control targets and announcements take priority. */
+.yb-flourish {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  --tail: 100%;
+}
+.yb-flourish[hidden], .yb-flourish:empty,
+.yb-arena:has(.yb-encounter:not([hidden]), .yb-state-cue:not([hidden]), .yb-overlay:not([hidden])) .yb-flourish {
+  display: none;
+}
+@media (min-width: 761px), (max-height: 560px) {
+  .yb-arena:has(.yb-caption:not([hidden])) .yb-flourish { display: none; }
+}
+.yb-flourish-patch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 10px 5px 4px;
+  position: relative;
+  white-space: nowrap;
+  background: #183e39;
+  color: #fff8dd;
+  box-shadow: 0 2px 0 #102f2c, 0 4px 8px #17271f33;
+  border: 1px solid #edcb93;
+  border-radius: 12px 8px 9px 11px;
+  outline: 1px dashed #cabe8c;
+  outline-offset: -3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  animation: yb-flourish-rise 230ms ease-out;
+}
+.yb-flourish-patch b {
+  padding: 4px 6px;
+  border-radius: 8px 4px 5px 8px;
+  background: #ffd77c;
+  color: #2e3428;
+  font-size: 1.12em;
+  font-weight: 850;
+}
+.yb-flourish-patch strong { color: #ffe29f; font-weight: 850; }
+.yb-flourish[data-remaining="4"] { --tail: 80%; }
+.yb-flourish[data-remaining="3"] { --tail: 60%; }
+.yb-flourish[data-remaining="2"] { --tail: 40%; }
+.yb-flourish[data-remaining="1"] { --tail: 20%; }
+.yb-flourish-patch::after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  bottom: 5px;
+  left: 43px;
+  right: 9px;
+  background: repeating-linear-gradient(to right, #95dbc8 0 17%, transparent 17% 20%);
+  clip-path: inset(0 calc(100% - var(--tail)) 0 0);
+}
+.yb-root.large-text .yb-flourish-patch { font-size: 15px; }
+.yb-root.large-text .yb-flourish-patch::after { left: 50px; }
+.yb-root.high-contrast .yb-flourish-patch { background: #102d27; color: #fff; border-color: #fff; }
+.yb-flourish.still .yb-flourish-patch { animation: none; }
+@keyframes yb-flourish-rise {
+  from { transform: translateY(4px) scale(.96); }
+  65% { transform: translateY(-1px) scale(1.03); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yb-flourish-patch { animation: none; }
+}
