@@ -21,7 +21,10 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || request.destination === "iframe") return;
   // Exact URLs only. No query strings, hall handshakes, APIs or arbitrary fallbacks.
-  const url = request.url === scope ? new URL("index.html",scope).href : request.url;
+  // Ghost challenges carry only client-side state in the fragment. Keep
+  // exact origin, query and path matching for every cached resource.
+  const resource = request.url.split("#",1)[0];
+  const url = resource === scope ? new URL("index.html",scope).href : resource;
   if (!urls.has(url)) return;
   event.respondWith((async () => {
     const client = event.clientId && await self.clients.get(event.clientId);

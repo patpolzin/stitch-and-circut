@@ -1,0 +1,72 @@
+.yb-root .race-library {
+  margin: 18px auto 6px;
+  padding: 0 9px;
+  border: 1px dashed #b58863;
+  border-radius: 16px;
+  background: #fff9e9;
+}
+.yb-root .race-library[open] { padding-bottom: 12px }
+.yb-root .race-library summary {
+  padding: 12px 2px;
+  min-height: 48px;
+  font-weight: 950;
+  color: #86304a;
+  cursor: pointer;
+}
+.yb-root .race-library summary:focus-visible { outline: 3px solid #af3d30 }
+.yb-root .race-library p { margin-top: 0 }
+.yb-root .yb-panel .race-share {
+  min-height: 46px;
+  font-size: 15px;
+  text-align: left;
+  justify-content: space-between;
+  background: #e2f1e6;
+  color: #175342;
+  border-color: #96b996;
+  box-shadow: 0 2px 0 #809a77;
+}
+.yb-root .race-share span { font-size: inherit; color: inherit }
+.yb-root .race-share small { display: block; margin-top: 2px; font-variant-numeric: tabular-nums }
+.yb-root .race-share svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2 }
+.yb-root .race-link {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #768960;
+  border-radius: 10px;
+  background: white;
+  color: #193c37;
+  padding: 4px 10px;
+  font-size: 16px;
+}
+.yb-root .race-stamp {
+  background: #fae4b7;
+  border-radius: 16px;
+  padding: 15px 11px;
+  margin: 12px auto;
+  display: grid;
+  gap: 4px;
+  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  outline: 1px dashed #b58863;
+  outline-offset: -5px;
+}
+.yb-root .race-stamp b { font: 800 22px/1 var(--display); color: #833644 }
+.yb-root .race-ribbon { width: 100%; height: auto; display: block; margin: 0 auto }
+.yb-root .race-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(4.7em,100%),1fr));
+  justify-content: center;
+  gap: 6px 1px;
+  font-size: 12px;
+  margin: 6px 0 2px;
+}
+.yb-root .race-times span { white-space: nowrap }
+.yb-root .race-times strong { display: block; font-size: 1.14em; font-weight: 950 }
+.yb-root .race-times em { font-weight: 900; font-style: normal; color: #833644 }
+.yb-root.large-text .race-times, .yb-root.large-text .race-card p, .yb-root.large-text .yb-panel .race-share { font-size: 16px }
+.yb-root .race-card .yb-text-button { padding: 9px; min-height: 44px }
+@media (max-width: 352px) {
+  .yb-root .race-times { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .yb-root .race-card .weave-preview svg { width: 88px }
+}
