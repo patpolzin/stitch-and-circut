@@ -12,6 +12,12 @@ import { join } from "node:path";
  */
 
 const SUITES: { file: string; what: string }[] = [
+  { file: "yarnbound_endless", what: "seeded pairings and course routes" },
+  { file: "yarnbound_flourish", what: "linking moves without changing the simulation" },
+  { file: "yarnbound_sling", what: "buffered release timing" },
+  { file: "yarnbound_slide", what: "slide from Yarn onto Jump" },
+  { file: "yarnbound_tryon", what: "previewing outfits without spending" },
+  { file: "yarnbound_weave", what: "endless scores, bonuses and saved runs" },
   { file: "yarnbound_director", what: "musical peaks, relief and recovery" },
   { file: "yarnbound_arc", what: "tap and held jump arcs" },
   { file: "yarnbound_boost", what: "helmet jumps with a stationary partner" },

@@ -39,7 +39,11 @@ function record(b:WeaveBook,r:RecordLine){
 export function mergeBook(b:WeaveBook,other:WeaveBook,previous:WeaveBook){
   b.patches=[...new Set([...b.patches,...other.patches])];
   for(const r of other.records)record(b,r);
-  if(JSON.stringify(b.saved)===JSON.stringify(previous.saved))b.saved=other.saved;
+  // Storage normalizes the order of fields. Compare values, including the
+  // selected bonus, so another tab can clear a finished continuation.
+  const a=b.saved,p=previous.saved;
+  if(a===p||a&&p&&a.seed===p.seed&&a.leg===p.leg&&a.score===p.score&&
+    a.bestChain===p.bestChain&&a.stars===p.stars&&a.path===p.path)b.saved=other.saved;
 }
 
 // Draw from two distinct families to keep a choice between speed and exploration.
