@@ -12,6 +12,16 @@ import { join } from "node:path";
  */
 
 const SUITES: { file: string; what: string }[] = [
+  { file: "yarnbound_friendship", what: "safe gestures, favorite moves and durable preferences" },
+  { file: "yarnbound_flow", what: "precision releases, scrambles and retained momentum" },
+  { file: "yarnbound_team", what: "solo and two-seat team moves from the practice spawn" },
+  { file: "yarnbound_wonders", what: "six mastery routes and alternate hidden rooms" },
+  { file: "yarnbound_album", what: "ribbon awards, crests, saves and tab reconciliation" },
+  { file: "yarnbound_guardians", what: "new guardian mechanics and co-op consent" },
+  { file: "yarnbound_patterns", what: "temporary pattern effects and rollback" },
+  { file: "yarnbound_tapestry", what: "weekly expeditions, tailored paths and fork choices" },
+  { file: "yarnbound_village", what: "restoration, friendship flags and seasonal gardens" },
+  { file: "yarnbound_racing", what: "split times, share links and trial ghosts" },
   { file: "yarnbound_endless", what: "seeded pairings and course routes" },
   { file: "yarnbound_flourish", what: "linking moves without changing the simulation" },
   { file: "yarnbound_sling", what: "buffered release timing" },

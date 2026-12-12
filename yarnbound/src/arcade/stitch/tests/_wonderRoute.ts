@@ -12,9 +12,9 @@ import { waitForCycle } from "./_timedRoute";
 
 /** Follow visible cues from spawn. All keyboard and thumb edges go through
  * AdventureActions. Deliberately keep the one-tick delay in Circuit's policy. */
-export function wonderRoute(course:Course,secret:boolean,seed="wonder",inspect?:(sim:StitchSim)=>void){
+export function wonderRoute(course:Course,secret:boolean,seed="wonder",inspect?:(sim:StitchSim,keys:string[])=>void){
   const level=course.level;
-  const sim=new StitchSim({level,seed,movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS},aiPartner:true,checkpointRetries:true});
+  const sim=new StitchSim({level,seed,movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS},aiPartner:true,startThreads:5,checkpointRetries:true});
   const brain=new AgentBrain({id:"circuit",seed,graph:buildPlatformGraph(sim.level,sim.movement),mc:sim.movement});
   const controls=new AdventureActions();
   controls.contextual=true;
@@ -96,7 +96,7 @@ export function wonderRoute(course:Course,secret:boolean,seed="wonder",inspect?:
         awards++;claimed=sim.tick;checkpoint=sim.checkpointSave();
       }
     }
-    inspect?.(sim);
+    inspect?.(sim,["left","right","jump","yarn"].filter(key=>controls.state.is(key)));
     if(!claimed&&sim.tick>=680)break;
   }
   return {sim,w,grind,glide,powered,claimed,awards,hashes,checkpoint};

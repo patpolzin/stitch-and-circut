@@ -38,6 +38,8 @@ const { setTimeout: sleep } = require("node:timers/promises");
         changes.push([a,value]);
         if(value)pressed.add(a);else pressed.delete(a);
       }
+      // One pointer per thumb. Lift its last target before a reversal.
+      changes.sort((a,b)=>Number(a[1])-Number(b[1]));
       if(changes.length)await page.evaluate(changes=>{
         for(const [a,on] of changes){
           const node=document.querySelector('[data-action="'+a+'"]');
@@ -65,7 +67,10 @@ const { setTimeout: sleep } = require("node:timers/promises");
         const gate=s.terminals.find(t=>t.circuitId==="a"&&!s.world.circuitsClosed.includes("a"));
         const target=gate||s.goal.find(l=>l.finish);
         const dx=target.pos.x-x;
-        const inputs=Math.abs(dx)<(gate?6:13)?[]:[dx>0?"right":"left"];
+        // Brake before the copper pad. At 60 Hz a held direction can
+        // travel another eight pixels before the next touch sample.
+        const stop=gate?dx-k.vel.x*.055:dx;
+        const inputs=Math.abs(stop)<(gate?7:13)?[]:[stop>0?"right":"left"];
         const imminent = (gaps[s.index]||[]).some(col=>col*16-x<=32&&col*16>=x);
         const crab = s.world.crabs.some(c=>c.alive&&!c.flipped&&Math.abs(c.pos.x-x)<46);
         const wait = s.world.cycles.some(c=> c.kind!=="wind" && c.area.x-x>=8 && c.area.x-x<55 && (c.phase!=="safe"||c.remaining<50));
@@ -76,8 +81,13 @@ const { setTimeout: sleep } = require("node:timers/promises");
           inputs.push("yarn");usedYarn=true;
         }else if (s.tick<hold||s.strands.stitch.phase==="latched") inputs.push("jump");
         await apply(inputs);
+        if(gate&&s.tick>1500&&Math.abs(dx)<60){
+          active.pad={target:gate.pos,x,circuit:s.bodies.circuit.pos,life:s.bodies.circuit.life,aim:s.aim};
+        }
         if(s.tick>3600){
-          await apply([]);await tap("pause");await tap("title");await tap("play");
+          await apply([]);await tap("pause");await tap("title");
+          if(stage<6)await tap("play");
+          else {await tap("map");await tap("runs");await tap(stage%2===0?"remix":"trial");stage++;}
           active.reason="timeout";active=null;hold=0;usedYarn=false;
         }
       }else if(s.state==="result"){
