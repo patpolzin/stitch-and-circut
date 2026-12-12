@@ -127,6 +127,8 @@ export function reconcile(p:Progress,newer:Progress,previous:Progress){
     wearing:JSON.stringify(previous.wardrobe.wearing)===JSON.stringify(w.wearing)?other.wearing:w.wearing});
   for(const key of ["hops","swings","catches"] as const)
     p.memory[key]=newer.memory[key]+Math.max(0,p.memory[key]-previous.memory[key]);
+  for(const key of Object.keys(p.memory.team) as (keyof typeof p.memory.team)[])
+    p.memory.team[key]=Math.min(999999,newer.memory.team[key]+Math.max(0,p.memory.team[key]-previous.memory.team[key]));
   p.memory.secrets=[...new Set([...p.memory.secrets,...newer.memory.secrets])];
   for(const [k,v] of Object.entries(newer.memory.falls))p.memory.falls[k]=Math.max(v,p.memory.falls[k]??0);
   for(const key of Object.keys(p.preferences) as (keyof Preferences)[]){

@@ -1,0 +1,42 @@
+import {finish,ok,StitchSim} from "./harness";
+import {PLAYGROUND,ADVENTURE_MOVEMENT,ADVENTURE_SLIDERS} from "../levels/yarnbound";
+import {favorite,remember,recall,readMemories} from "../client/yarnbound/memories";
+import {Personality} from "../client/yarnbound/personality";
+import {parseProgress,reconcile} from "../client/yarnbound/progress";
+import {eventCue} from "../client/yarnbound/feedback";
+import type {SimEvent} from "../sim/core/events";
+
+const fresh=()=>parseProgress(null);
+const a=fresh(),b=fresh(),baseline=fresh(),id="yarnbound-1";
+const move:SimEvent={type:"duo",body:"stitch",move:"relay",at:{x:60,y:280}};
+const learn=()=>remember(a.memory,id,60,move);
+ok("names the double swing the first time",learn().includes("Double swing")&&!learn());
+remember(b.memory,id,60,move);
+b.tapestry.atHome=true;
+reconcile(a,b,baseline);
+ok("two sessions build one favorite",a.memory.team.relay===3&&favorite(a.memory).includes("Two rings"));
+ok("newer view preference follows another tab",a.tapestry.atHome===true);
+const loaded=readMemories(JSON.parse(JSON.stringify(a.memory)));
+ok("the village and the next course can recall the same ability",recall(loaded,id)===favorite(a.memory));
+ok("the old save still loads",!favorite(readMemories({hops:33})));
+ok("a corrupted count cannot fabricate a memory",!favorite(readMemories({team:{...loaded.team,relay:Infinity}})));
+for(let i=0;i<5;i++)remember(loaded,id,100,{type:"unraveled",body:"stitch",threadsLeft:1});
+ok("a hard section takes priority on this course alone",recall(loaded,id).includes("tricky")&&recall(loaded,"yarnbound-2")===favorite(loaded));
+ok("a relay has a readable caption and optional haptic",!!eventCue(move)?.text.includes("Double swing")&&!!eventCue(move)?.pattern.length);
+const game=new StitchSim({level:PLAYGROUND.level,seed:"friend",movement:ADVENTURE_MOVEMENT,sliders:ADVENTURE_SLIDERS});
+const presentation=new Personality();
+for(let i=0;i<510;i++){
+  game.step({});
+  presentation.pose("circuit",game.snapshot(),false);
+}
+ok("both waiting in a safe spot lets Circuit nap",presentation.pose("circuit",game.snapshot(),false).mood==="sleep");
+presentation.events([move],game.snapshot());
+for(let i=0;i<10;i++)game.step({});
+const s=game.snapshot(),hash=game.hash();
+ok("celebration wakes Circuit",presentation.pose("circuit",s,false).mood==="happy");
+ok("both gloves reach toward each other",game.present.every(id=>presentation.together(id,s,false)?.kind==="reach"));
+ok("reduced motion suppresses the high five",game.present.every(id=>!presentation.together(id,s,true)));
+ok("reactions leave the simulation unchanged",game.hash()===hash);
+presentation.reset();
+ok("reset clears the animation",!presentation.together("stitch",s,false));
+finish();

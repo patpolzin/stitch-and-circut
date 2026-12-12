@@ -4,8 +4,8 @@ import type { Vec2 } from "../../sim/core/math";
 type Ink = string | CanvasGradient;
 type Canvas = CanvasRenderingContext2D;
 export type YarnPose = { target: Vec2; tension: number; suspended?: boolean } | null;
-export type PartnerPose = {kind:"point";angle:number;strength:number}|{kind:"spring";age:number}|null;
-export type RobotMood = "neutral" | "happy" | "focused" | "worried" | "curious";
+export type PartnerPose = {kind:"reach";side:number;up:number;strength:number}|{kind:"point";angle:number;strength:number}|{kind:"spring";age:number}|null;
+export type RobotMood = "neutral" | "happy" | "focused" | "worried" | "curious" | "sleep";
 
 /** Colors and silhouettes follow the owner's Stitch / Circuit reference sheets. */
 export const KNITBIT_COLORS = {
@@ -331,7 +331,7 @@ function circuitDome(c:Canvas,p:Palette,t:number,k:KnitBitState,tugging:boolean,
   line(c,"#fffaf040",.21,7.74,-25.9,7.69,-24.31,7.45,-23.23);
   const pointing=gesture?.kind==="point"?gesture.strength:0;
   c.translate(.83*pointing,-.42*pointing);
-  const blink=Math.sin(t*.027+1.8)>.996;
+  const blink=mood==="sleep"||Math.sin(t*.027+1.8)>.996;
   const worried=k.life==="doomed"||mood==="worried",happy=mood==="happy";
   const focused=!happy&&(mood==="focused"||tugging&&!k.grounded);
   for(const side of [-1,1]){
@@ -385,6 +385,14 @@ function head(c: Canvas, p: Palette, circuit: boolean, t: number, k: KnitBitStat
     c.translate(0,-19);c.rotate(gesture.angle*.26*gesture.strength);c.translate(0,19);
   }
   if(!circuit)knit(c, p, -4.5, -20.8, 9, 3.4, 1.3);
+  if(mood==="sleep"){
+    c.translate(0,-19);c.rotate(.14);c.translate(0,20);
+    for(let i=0;i<2;i++){
+      const x=-13+3*i,y=-31-5*i;
+      line(c,"#283f4e",1.9,x,y,x+3,y,x,y+3,x+3,y+3);
+      line(c,"#dafffd",.9,x,y,x+3,y,x,y+3,x+3,y+3);
+    }
+  }
   if(circuit){circuitDome(c,p,t,k,tugging,mood,gesture,style);c.restore();return;}
   // Ceramic / brushed-metal dome, dark gasket, then the curved visor.
   round(c, -9.7, -32.7, 19.4, 14.5, 5.4, enamel(c, p, -9, -33, 18, 16), p.metal);
@@ -461,6 +469,11 @@ export function drawRobot(c: Canvas, k: KnitBitState, t: number, landing = 0, la
     const kick=Math.exp(-gesture.age/22);
     farHand.x-=kick*6;farHand.y-=kick*(9+8*Math.sin(gesture.age*.42));
     if(!yarn){a.hand.x+=kick*5;a.hand.y-=kick*(9-8*Math.sin(gesture.age*.42));}
+  }else if(gesture?.kind==="reach"&&!yarn){
+    const {side,up,strength}=gesture;
+    const hand=side>0?a.hand:farHand;
+    hand.x+=(side*(up>0?13.6:15.2)-hand.x)*strength;
+    hand.y+=(-17-up-hand.y)*strength;
   }else if(gesture?.kind==="point"&&!yarn){
     const {angle,strength}=gesture;
     a.hand.x+=(9+Math.cos(angle)*10-a.hand.x)*strength;

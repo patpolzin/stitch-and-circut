@@ -59,6 +59,7 @@ export function mergeBook(book:Book,other:Book,previous:Book){
   if(other.weekly&&(!book.weekly||other.weekly.week>book.weekly.week||
     other.weekly.week===book.weekly.week&&high(other.weekly,book.weekly)))book.weekly=other.weekly;
   book.seen=[...new Set([...book.seen,...other.seen])];
+  if(!!book.atHome===!!previous.atHome)book.atHome=other.atHome;
   const signature=(b:Book)=>{
     const r=b.pending??b.saved;
     return JSON.stringify([!!b.pending,!!b.tailored,r&&encodeSpec(r),r?.score,r?.goals,r?.perfect,r?.treasure,b.last?.seed,b.last?.week]);

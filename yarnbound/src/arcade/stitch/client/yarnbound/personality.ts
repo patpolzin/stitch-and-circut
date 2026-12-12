@@ -10,11 +10,12 @@ export class Personality {
   private reactions: Partial<Record<BodyId,{mood:RobotMood;until:number}>>={};
   private quiet={stitch:0,circuit:0};
   private lastTick=-1;
+  private cheerTick=-Infinity;
   private catchTick=-Infinity;
   private pointedAt=new Set<number>();
   private hint:{index:number;start:number}|null=null;
   private pulses:{at:Vec2;tick:number;strength:number}[]=[];
-  reset(){this.catchTick=-Infinity;this.pointedAt.clear();this.hint=null;this.reactions={};this.quiet={stitch:0,circuit:0};this.lastTick=-1;this.pulses=[];}
+  reset(){this.cheerTick=this.catchTick=-Infinity;this.pointedAt.clear();this.hint=null;this.reactions={};this.quiet={stitch:0,circuit:0};this.lastTick=-1;this.pulses=[];}
   events(events:SimEvent[],s:SimSnapshot){
     for(const e of events){
       if((e.type==="saved"||e.type==="buddyCaught")&&e.by==="circuit"&&e.body==="stitch"){
@@ -22,9 +23,12 @@ export class Personality {
         if(s.tick-this.catchTick>45)this.catchTick=s.tick;
       }
       const at="at" in e?e.at:"body" in e?bodyCenter(s.bodies[e.body]):null;
-      if(["saved","buddyCaught","encounterHit","finished"].includes(e.type)){
+      const cheer=e.type==="trick"&&e.kind==="perfect"||e.type==="wonder"&&["mastery","discovery"].includes(e.action)||
+        e.type==="duo"&&["relay","bounce","toss"].includes(e.move)||e.type==="circuitClosed"||e.type==="spoolTaken";
+      if(cheer)this.cheerTick=s.tick;
+      if(cheer||["saved","buddyCaught","encounterHit","finished"].includes(e.type)){
         for(const id of ["stitch","circuit"] as const)this.reactions[id]={mood:"happy",until:s.tick+100};
-      }else if((e.type==="spoolTaken"||e.type==="stompChain")&&"body" in e){
+      }else if(e.type==="stompChain"){
         this.reactions[e.body]={mood:"happy",until:s.tick+65};
       }else if(e.type==="enemyWarning"){
         for(const id of ["stitch","circuit"] as const)if(Math.hypot(s.bodies[id].pos.x-e.at.x,s.bodies[id].pos.y-e.at.y)<100)
@@ -53,8 +57,24 @@ export class Personality {
     const beat=(q-240)%period;
     const idle=!reduced&&q>240&&beat>=0&&beat<72?Math.sin(beat/72*Math.PI):0;
     const mood:RobotMood=k.life==="doomed"?"worried":s.buddy.puller===id||s.strands[id].tension>.7?"focused":
-      reaction&&reaction.until>s.tick?reaction.mood:idle>0?"curious":"neutral";
+      reaction&&reaction.until>s.tick?reaction.mood:id==="circuit"&&q>480&&this.quiet.stitch>480?"sleep":idle>0?"curious":"neutral";
     return {mood,idle};
+  }
+  // Choose the glove on the partner’s side, independent of travel direction.
+  // Never redirect a gripping hand or change either character's actual pose in physics.
+  together(id:BodyId,s:SimSnapshot,reduced:boolean):PartnerPose{
+    const k=s.bodies[id],p=s.bodies[id==="circuit"?"stitch":"circuit"];
+    if(reduced||k.life!=="alive"||!p||s.strands[id].phase!=="idle"||s.tick-this.catchTick<60)return null;
+    const dx=p.pos.x-k.pos.x,dy=p.pos.y-k.pos.y,side=dx*k.facing<0?-1:1;
+    const age=s.tick-this.cheerTick;
+    if(age>=0&&age<42&&p.life==="alive"){
+      const together=Math.abs(dx)<32&&Math.abs(dy)<8;
+      return {kind:"reach",side,up:together?(id==="stitch"?4:9):10+Math.sin(age*.38)*2,
+        strength:Math.min(1,age/7,(42-age)/12)};
+    }
+    if(id==="circuit"&&k.grounded&&!p.grounded&&p.vel.y>25&&dy>2&&dy<82&&Math.abs(dx)<70)
+      return {kind:"reach",side,up:-6,strength:Math.min(1,dy/14)};
+    return null;
   }
   // A catch springs the antenna loose. During ordinary travel Circuit
   // offers one brief glance and point per uncollected high spool.
@@ -63,6 +83,7 @@ export class Personality {
     if(k.life!=="alive")return null;
     const age=s.tick-this.catchTick;
     if(age<60)return reduced?null:{kind:"spring",age};
+    if(this.quiet.circuit>480&&this.quiet.stitch>480)return null;
     if(!ai||!k.grounded||s.buddy.puller||s.strands.circuit.phase!=="idle"||
       this.reactions.circuit?.mood==="worried"&&this.reactions.circuit.until>s.tick)return null;
     const from=bodyCenter(k);

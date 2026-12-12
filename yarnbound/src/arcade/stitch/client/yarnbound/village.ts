@@ -1,5 +1,6 @@
 import { BOSSES, BOSS_STORIES } from "../../levels/bosses";
 import { neighbors, patternBook, sampler } from "./circle";
+import {favorite} from "./memories";
 import type { Progress } from "./progress";
 import { colors, festival, festivals, flowers, homes, mendHome, ornaments, tend, celebrate } from "./villageState";
 import { fabric, flowerIcon, guest, hamlet, welcome } from "./villageArt";
@@ -187,6 +188,13 @@ export function mountVillage(overlay:HTMLElement,p:Progress,save:()=>void){
   overlay.innerHTML='<section class="patch-page sc-village" role="dialog" aria-modal="true" aria-label="Our village"></section>';
   const page=overlay.querySelector<HTMLElement>(".sc-village")!;
   let section=0,selected=0,chat=0;
+  const conversation=[
+    favorite(p.memory),
+    p.finds.includes("discovery-1")?"I borrowed a seed from the library. Do we return a tree?":"",
+    p.memory.catches?"Remember when I caught you? My elbows still squeak.":"",
+    p.bosses.length===4?"I’m setting four extra places for supper.":"",
+    ...quips
+  ].filter(Boolean);
   function show(line:string,cheer=false,focus?:string){
     const date=new Date();
     const award=celebrate(p.village,date);
@@ -216,7 +224,7 @@ export function mountVillage(overlay:HTMLElement,p:Progress,save:()=>void){
           line=v.pennants.length===9?"A full string of flags! We saved the last stitch for you.":"I tied a double knot. That flag will stay.";
         }
         break;
-      case "circuit":line=quips[chat++%quips.length];cheer=true;break;
+      case "circuit":line=conversation[chat++%conversation.length];cheer=true;break;
       case "roof":case "door":case "ornament":
         v[key]=(v[key]+1)%4;
         changed=true;

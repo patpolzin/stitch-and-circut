@@ -35,7 +35,7 @@ export function welcomeBoss(p:Progress,i:number){
 
 export function bossResult(p:Progress,i:number,rush:number|null,elapsed:number){
   const story=BOSS_STORIES[i],last=i===BOSSES.length-1;
-  const best=rush!==null&&last&&(!p.rushBest||rush<p.rushBest);
+  const best=rush!==null&&Number.isSafeInteger(rush)&&rush>0&&last&&(!p.rushBest||rush<p.rushBest);
   if(best)p.rushBest=rush!;
   return `<section class="yb-panel guardians" role="dialog" aria-label="Guardian mended">
     <div class="yb-kicker">${rush!==null?"BOSS RUSH · "+(i+1)+" / 4":"BACK IN THE CIRCLE"}</div>

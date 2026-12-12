@@ -1,3 +1,4 @@
+import {teamMoves} from "../../sim/actor/team";
 import { TICK_HZ } from "../../sim/core/constants";
 import type { SimEvent } from "../../sim/core/events";
 import type { StitchSim } from "../../sim/sim";
@@ -90,6 +91,14 @@ export class Flourish {
           if (e.by !== "self") this.flights[e.body] = {
             key: "catch:" + this.checkpoint, label: "Safe catch", category: "assists",
           };
+          break;
+        case "duo":
+          // The same team move counts once per stretch between looms.
+          this.award("team:"+this.checkpoint+":"+e.move,teamMoves[e.move],75,"assists");
+          break;
+        case "wonder":
+          if(e.action==="mastery"||e.action==="discovery")
+            this.award("route:"+e.action,e.name,250,"finds");
           break;
         case "springBounced":
           if (this.onHelmet && e.body === "stitch")
