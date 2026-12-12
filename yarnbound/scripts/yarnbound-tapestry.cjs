@@ -1,6 +1,7 @@
 // Test the generated weekly event with actual multi-touch. A separate local
 // simulation plans the route. The browser receives only taps, chords and time.
 require("tsx/cjs");
+const {play}=require("./yarnbound-rush.cjs");
 const assert = require("node:assert/strict");
 const { chromium, devices } = require("playwright");
 const {fromSeed}=require("../src/arcade/stitch/client/yarnbound/tapestry.ts");
@@ -132,10 +133,23 @@ async function test(browser,profile,fork){
   await tap(page,"tp-fork-"+(1-fork));
   const third=await walk(page,cdp,profile);
   await tap(page,"tp-boss");
-  const boss=await read(page,30);
+  const boss=await read(page);
   assert.ok(boss.tapestry.boss&&boss.world.encounter);
   assert.equal(boss.tapestry.leg,4);
   assert.equal(boss.tapestry.score,third.tapestry.score);
+  // Reuse the independent arena controller. A Tapestry guardian has one
+  // life and must preserve the seed, worn pattern and score across the loom.
+  const mended=await page.evaluate(play,"tanglekeeper");
+  assert.equal(mended.stats.deaths,0);
+  assert.ok(mended.bosses.includes("yarnbound-mending-room"));
+  const replay=await page.evaluate(id=>window.verifyYarnboundReplay(id),mended.matchId);
+  assert.ok(replay.ok&&replay.frames===mended.tick,JSON.stringify(replay));
+  await tap(page,"tp-fork-"+fork);
+  const fifth=await read(page,30);
+  assert.equal(fifth.tapestry.leg,5);
+  assert.equal(fifth.tapestry.seed,starting.tapestry.seed);
+  assert.ok(fifth.tapestry.score>=third.tapestry.score+1500);
+  assert.ok(fifth.tapestry.patterns.includes(pick));
   assert.deepEqual(errors,[]);
   console.log("PASS",profile,starting.tapestry.event,pick,"both forks, saved loom, guardian",boss.course);
   await page.close();

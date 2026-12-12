@@ -29,7 +29,11 @@ function play(id) {
     if(id==="tanglekeeper"){
       if(e.phase==="open")goal=e.pos.x;
       const crab=state.world.crabs.some(b=>b.alive&&!b.flipped&&Math.abs(b.pos.x-x)<46);
-      if(actor.grounded&&(crab||(e.phase==="open"&&Math.abs(goal-x)<105)))releaseAt=state.tick+32;
+      // A one-thread expedition takes the two safe shelves above the
+      // three patrolling bugs. Their initial spacing depends on the seed.
+      if(state.tapestry&&x<432){
+        if(actor.grounded&&actor.pos.y>230)releaseAt=state.tick+18;
+      }else if(actor.grounded&&(crab||(e.phase==="open"&&Math.abs(goal-x)<105)))releaseAt=state.tick+32;
       jump=state.tick<releaseAt;
       yarn=actor.grounded&&e.phase!=="open"&&e.hits<3&&Math.abs(goal-x)<12;
     }else if(e.phase==="open"){
@@ -101,7 +105,8 @@ async function check(browser,profile){
   await page.close();
 }
 
-(async()=>{
+module.exports={play};
+if(require.main===module)(async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
   try{for(const profile of ["Pixel 7","iPhone 14"])await check(browser,profile);}
   finally{await browser.close();}
