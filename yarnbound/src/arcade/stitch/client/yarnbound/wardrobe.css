@@ -1,0 +1,257 @@
+/* A fitting room stitched into the map. The two toys use their in-game palette. */
+.yb-root .yb-wardrobe {
+  position:relative;
+  width:min(100%, 440px);
+  margin:auto;
+  display:grid;
+  grid-template-areas:"heading" "stage" "palette" "season";
+  gap:12px;
+  padding:18px;
+  background:#fff7e1;
+  box-shadow:0 5px 0 #af885d, 0 14px 38px #142e2d4d;
+  color:#214b45;
+  border:2px solid #704b37;
+  border-radius:26px;
+  font-size:14px;
+  font-weight:700;
+  line-height:1.25;
+}
+.yb-wardrobe::before {
+  content:"";
+  position:absolute;
+  inset:5px;
+  border:1.5px dashed #b7855b9e;
+  border-radius:19px;
+  pointer-events:none;
+}
+.yb-wardrobe .pip-heading {
+  grid-area:heading;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px;
+}
+.yb-wardrobe .pip-heading button {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  border-radius:50%;
+  background:#f3e4bf;
+}
+.yb-wardrobe h2 {
+  font:800 clamp(24px,6vw,32px)/1 var(--display, ui-rounded, sans-serif);
+  letter-spacing:-.025em;
+  margin:0;
+}
+.yb-wardrobe .pip-heading strong {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  color:#71451f;
+  background:#ffe4a0;
+  border-radius:20px;
+  font-weight:900;
+  min-height:34px;
+  padding:0 10px 0 5px;
+}
+.yb-wardrobe .pip-stage {
+  grid-area:stage;
+  position:relative;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  border:1px solid #d0c89f;
+  border-radius:18px;
+  background:
+    radial-gradient(ellipse 80% 31% at 10% 97%, #a2bf8c 99%, transparent 100%),
+    radial-gradient(ellipse 68% 50% at 94% 100%, #b0cc93 99%, transparent 100%),
+    radial-gradient(ellipse 68% 48% at 6% 90%, #ccdaa2 99%,transparent 100%),
+    linear-gradient(#b3e6e3,#fff4cd 80%);
+}
+.yb-wardrobe .pip-stage canvas {
+  display:block;
+  width:100%;
+  min-width:0;
+  height:clamp(92px,17dvh,154px);
+  object-fit:contain;
+}
+.yb-wardrobe .pip-stage [role=status] {
+  padding:7px 4px;
+  text-align:center;
+  width:100%;
+  background:#265749;
+  color:#fff8e0;
+}
+.yb-wardrobe .pip-palette {
+  grid-area:palette;
+  align-self:center;
+  display:grid;
+  gap:8px;
+  min-width:0;
+}
+.yb-wardrobe .pip-slots {
+  display:flex;
+  border-radius:14px;
+  padding:3px;
+  background:#eee3c6;
+}
+.yb-wardrobe .pip-slots button {
+  min-height:44px;
+  flex:1;
+  border-radius:12px;
+  background:transparent;
+  padding:4px;
+  font-weight:850;
+}
+.yb-wardrobe .pip-slots [aria-pressed=true] {
+  background:#28594e;
+  color:#fffbe9;
+}
+.yb-wardrobe .pip-swatches {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
+}
+.yb-wardrobe .pip-swatches button {
+  display:flex;
+  align-items:center;
+  min-height:54px;
+  gap:9px;
+  padding:6px 8px;
+  text-align:left;
+  border-radius:13px;
+  border:2px solid #e7dbb9;
+  background:#fffdf3;
+}
+.yb-wardrobe .pip-swatches [aria-pressed=true] {
+  border-color:#1a6252;
+  background:#def1da;
+}
+.yb-wardrobe .pip-swatches strong {
+  font-weight:850;
+  display:block;
+}
+.yb-wardrobe .pip-swatches i, .yb-wardrobe .pip-swatches svg {
+  width:28px;
+  height:28px;
+  flex-shrink:0;
+}
+.yb-wardrobe .pip-swatches i {
+  border-radius:7px;
+  border:1px solid #674c35;
+  box-shadow:inset 1px 2px 0 #ffffff5c,inset -1px -3px 0 #1827221f;
+}
+.yb-wardrobe .pip-swatches i.pip-dye {
+  border-radius:50%;
+  background:
+    radial-gradient(circle at 60% 50%, transparent 48%, #fff4 50%,transparent 59%),
+    repeating-linear-gradient(45deg,transparent 0 2px,#fff3 2px 3px),var(--dye);
+}
+.yb-wardrobe .pip-stripe {
+  background:repeating-linear-gradient(135deg,#c65b72 0 4px,#ffe2aa 4px 8px);
+}
+.yb-wardrobe .pip-check {
+  background:conic-gradient(#8f4158 25%,#fff6de 0 50%,#8f4158 0 75%,#fff6de 0) center/12px 12px;
+}
+.yb-wardrobe small { font-size:.86em; color:#526145; font-weight:700; }
+.yb-wardrobe .pip-confirm {
+  min-height:46px;
+  padding:6px;
+  border-radius:15px;
+  font-weight:900;
+  color:#fff8e6;
+  background:#1e644f;
+  box-shadow:0 3px 0 #103d34;
+  font-size:1.1em;
+}
+.yb-wardrobe .pip-confirm:disabled {
+  background:#e5d9bc;
+  color:#5b503f;
+  box-shadow:none;
+}
+.yb-wardrobe button:active:not(:disabled) { transform:translateY(1px); }
+.yb-wardrobe .pip-season { grid-area:season; align-self:center; }
+.yb-wardrobe .pip-season div {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:3px 10px;
+}
+.yb-wardrobe .pip-season strong { font-size:1.08em; color:#933d53; font-weight:900; }
+.yb-wardrobe .pip-season span { font-size:.92em; }
+.yb-wardrobe .pip-season b { margin-left:auto; font-variant-numeric:tabular-nums; }
+.yb-wardrobe .pip-season progress {
+  width:100%;
+  height:9px;
+  display:block;
+  margin:4px 0;
+  appearance:none;
+  border:0;
+  border-radius:9px;
+  overflow:hidden;
+  background:#e5dcbe;
+}
+.yb-wardrobe progress::-webkit-progress-bar { background:#e5dcbe; }
+.yb-wardrobe progress::-webkit-progress-value { background:#ba4c69; }
+.yb-wardrobe progress::-moz-progress-bar { background:#ba4c69; }
+.yb-root.large-text .yb-wardrobe { font-size:16px; }
+.yb-root.high-contrast .yb-wardrobe button { border:2px solid #183b34; }
+@media (max-width:390px),(max-height:670px) {
+  .yb-root .yb-wardrobe { padding:13px; gap:8px; font-size:13px; }
+  .yb-wardrobe .pip-swatches button { padding:4px; gap:5px; min-height:48px; }
+  .yb-wardrobe .pip-swatches i,.yb-wardrobe .pip-swatches svg { width:23px; height:23px; }
+}
+@media (min-width:730px),(min-width:568px) and (max-height:530px) {
+  .yb-root .yb-wardrobe {
+    width:min(820px,100%);
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+    grid-template-areas:"heading heading" "stage palette" "season palette";
+    column-gap:16px;
+  }
+  .yb-wardrobe .pip-stage canvas { height:100%; max-height:205px; flex:1; }
+}
+@media (hover:hover) {
+  .yb-wardrobe .pip-swatches button:hover { border-color:#46816d; }
+  .yb-wardrobe .pip-confirm:hover:not(:disabled) { background:#25735e; }
+}
+@media (max-width:567px) and (max-height:610px) {
+  .yb-root .yb-wardrobe { gap:5px; }
+  .yb-wardrobe .pip-stage canvas { height:85px; }
+  .yb-wardrobe .pip-palette { gap:5px; }
+  .yb-wardrobe .pip-swatches button { min-height:44px; }
+  .yb-wardrobe .pip-season small { display:none; }
+}
+@media (min-width:568px) and (max-height:365px) {
+  .yb-root .yb-wardrobe {
+    grid-template-areas:"heading palette" "stage palette" "season palette";
+    gap:4px 12px;
+  }
+  .yb-wardrobe .pip-stage canvas { height:78px; max-height:78px; }
+  .yb-wardrobe .pip-slots button { padding:2px; }
+  .yb-wardrobe .pip-swatches button { min-height:44px; }
+  .yb-wardrobe .pip-season small { display:none; }
+  .yb-wardrobe .pip-palette { gap:5px; }
+}
+.yb-wardrobe .pip-heart {
+  position:absolute;
+  transform:translate(-50%,0) rotate(45deg);
+  width:10px;
+  height:10px;
+  border-radius:2px;
+  background:#d34365;
+  filter:drop-shadow(0 1px 0 #fff4cd);
+}
+.yb-wardrobe .pip-heart::before,.yb-wardrobe .pip-heart::after {
+  content:"";
+  position:absolute;
+  width:10px;
+  height:10px;
+  background:inherit;
+  border-radius:50%;
+}
+.yb-wardrobe .pip-heart::before { top:-5px; }
+.yb-wardrobe .pip-heart::after { left:-5px; }

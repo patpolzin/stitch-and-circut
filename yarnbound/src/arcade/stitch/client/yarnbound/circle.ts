@@ -1,3 +1,4 @@
+import {portrait} from "./patches";
 import {COURSES} from "../../levels/yarnbound";
 import type {Progress} from "./progress";
 
@@ -37,14 +38,29 @@ export function sampler(p:Progress){
     b.rows.join("").split("").map(ch=>'<i class="'+(b.unlocked&&ch==="5"?"cross":"")+'"></i>').join("")+'</div>').join("")+'</div>';
 }
 export function circlePage(p:Progress){
-  const book=patternBook(p);
-  return `<section class="yb-panel yb-circle" role="dialog" aria-label="The Sewing Circle">
-  <div class="yb-kicker">THE SEWING CIRCLE</div><h2>Letters from home</h2>
-  <button class="yb-primary" data-ui="practice">Visit the village <span>↗</span></button>
-  <button class="yb-secondary" data-ui="map">Choose a course <span>↗</span></button>
-  ${neighbors(p).map(n=>`<article><b>${n.name} · ${n.quest}</b><p>“${n.done?n.after:n.before}”</p><strong>${n.done?"✓ Mended":n.task}</strong></article>`).join("")}
-  <h3>My pattern book · ${book.filter(b=>b.unlocked).length}/6</h3>${sampler(p)}
-  <p>Finish with a spool, a sky thread or a secret to learn a pattern.</p>
-  ${book.map(b=>`<article><b>${b.course}</b><p>${b.unlocked?b.name+" · "+b.story:"Still on the loom"}</p></article>`).join("")}
-  <button data-ui="title" class="yb-secondary">Back to title</button></section>`;
+  const book=patternBook(p),count=book.filter(b=>b.unlocked).length;
+  return `<section class="yb-panel yb-circle patch-page" role="dialog" aria-modal="true" aria-label="The Sewing Circle">
+    <header class="patch-head">
+      <button data-ui="title">← Title</button>
+      <h2>Sewing Circle</h2>
+      <button data-ui="map">Map →</button>
+    </header>
+    <button class="patch-visit" data-ui="practice">Visit the village →</button>
+    <h3>Letters from home</h3>
+    <div class="patch-letters">
+      ${neighbors(p).map((n,i)=>`<article>
+        <header>${portrait(i)}<div><b>${n.name}</b><h4>${n.quest}</h4></div></header>
+        <p>“${n.done?n.after:n.before}”</p>
+        <strong>${n.done?"✓ Mended":n.task}</strong>
+      </article>`).join("")}
+    </div>
+    <h3>My pattern book · ${count}/6</h3>
+    ${sampler(p)}
+    <p>Finish with a spool, a sky thread or a secret to learn a pattern.</p>
+    <div class="patch-stories">
+      ${book.map((b,i)=>`<article><b>${i+1} · ${b.course}</b>
+        ${b.unlocked?`<h4>${b.name}</h4><p>${b.story}</p>`:"<p>Still on the loom</p>"}
+      </article>`).join("")}
+    </div>
+  </section>`;
 }

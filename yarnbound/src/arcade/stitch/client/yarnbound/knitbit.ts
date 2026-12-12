@@ -216,7 +216,9 @@ function head(c: Canvas, p: Palette, circuit: boolean, t: number, k: KnitBitStat
   }
   knit(c, p, -4.5, -20.8, 9, 3.4, 1.3);
   // Ceramic / brushed-metal dome, dark gasket, then the curved visor.
-  round(c, -9.7, -32.7, 19.4, 14.5, 5.4, enamel(c, p, -9, -33, 18, 16), p.edge);
+  round(c, -9.7, -32.7, 19.4, 14.5, 5.4, enamel(c, p, -9, -33, 18, 16), p.metal);
+  line(c,"#fffaf0",.75,-5.6,-31.8,-3,-31.9,-1,-31.9);
+  line(c,p.metal,.65,-5,-18.6,5,-18.6);
   line(c, p.edge, .5, -5.6, -32, -5.2, -29.7, -6.1, -28.4);
   line(c, p.edge, .4, 5, -32, 4.6, -30, 6.2, -28.5);
   if (circuit) {
@@ -292,7 +294,10 @@ export function drawRobot(c: Canvas, k: KnitBitState, t: number, landing = 0, la
   if (k.life === "unraveling") c.globalAlpha *= Math.max(.12, Math.min(1,k.unravelTicks / 24));
   if (k.life === "doomed" && flashes) c.globalAlpha *= .6 + .4 * Math.sin(t * .5) ** 2;
   c.lineCap = "round"; c.lineJoin = "round";
-  if (k.grounded) oval(c, 0, .9, 8.5, 1.6, "#2638302a");
+  if (k.grounded) {
+    oval(c,0,1.3,10,1.8,"#17212b36");
+    oval(c,0,.7,7.2,1.2,"#1e21305c");
+  }
   c.rotate(a.lean); c.scale(a.sx, a.sy); c.translate(0, a.bob);
   backpack(c, p, circuit);
   const farHand = { x: -9.1 + a.walk * 1.5, y: k.grounded ? -11 - a.walk * 2 : -18 };

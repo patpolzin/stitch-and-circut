@@ -2,6 +2,7 @@ import {duet} from "../../sim/world/duets";
 import { other, type BodyId } from "../../sim/types";
 import type { StitchSim } from "../../sim/sim";
 import { bodyCenter } from "../../sim/actor/knitbit";
+import { helmetReady } from "../../sim/actor/boost";
 import { Tile } from "../../sim/world/tiles";
 import type { Vec2 } from "../../sim/core/math";
 import type { Course } from "../../levels/yarnbound";
@@ -13,8 +14,9 @@ import { drawAuthoring } from "./authoring";
 import { defaultComfort } from "./comfort";
 import { drawEncounter } from "./encounterDraw";
 import { Personality } from "./personality";
-import { braid, knittedSoil } from "./textile";
+import { braid, knittedSoil, drawStrand, slingCue, helmetCue } from "./textile";
 import { atlasFor } from "./atlas";
+import { Scenery } from "./scenery";
 import { drawResidents } from "./residents";
 export { drawRobot } from "./knitbit";
 
@@ -22,6 +24,12 @@ const PALETTES = {
   meadow: { sky:"#f8dfb7", top:"#92b365", soil:"#496b4d", deep:"#294b40", stitch:"#c6d98a", accent:"#f3b644", haze:"#f9e9c9" },
   copper: { sky:"#eed5ad", top:"#b98758", soil:"#76513f", deep:"#3c4849", stitch:"#edc291", accent:"#8be1c5", haze:"#edcda2" },
   night: { sky:"#262d4c", top:"#7776a7", soil:"#454c76", deep:"#292d49", stitch:"#b0a3cd", accent:"#ffc86b", haze:"#51445e" },
+};
+const landColors:Record<string,typeof PALETTES.meadow>={
+  "02":{...PALETTES.meadow,top:"#bd914b",stitch:"#ffe199",soil:"#37645c"},
+  "05":{...PALETTES.copper,top:"#b25c70",stitch:"#ffd3ad",soil:"#713e54"},
+  "06":{...PALETTES.night,top:"#8677b0",stitch:"#f7d9ac",soil:"#503d72"},
+  "✦":{...PALETTES.copper,top:"#b85f54",stitch:"#f8aa6b",soil:"#523b46"}
 };
 type Particle = {x:number;y:number;vx:number;vy:number;life:number;max:number;color:string;r:number};
 function rr(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,fill:string,stroke?:string) {
@@ -56,7 +64,8 @@ export class AdventureRenderer {
   private w=800;private h=450;private scale=2;private dpr=1;
   private lastTick=0; private texture:CanvasPattern|null=null;
   private particleSerial=0;
-  private menuTick=0;
+  private scenery=new Scenery();
+  private textSize=10;
   private personality=new Personality();
   constructor(public canvas:HTMLCanvasElement, assetBase:string){
     const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw new Error("Canvas 2D is unavailable");this.ctx=ctx;
@@ -93,6 +102,7 @@ export class AdventureRenderer {
         const n=e.type==="finished"?65:e.type==="spoolTaken"?24:10;
         this.burst(at,n,e.type==="saved"?"#9bffcf":e.type==="unraveled"?"#efaa83":"#ffe2a2");
       }
+      if(e.type==="jumped"&&e.sling)this.burst(at,10,"#fff1ab");
       if(e.type==="landed"&&e.impact>.6)this.burst({x:at.x,y:at.y+9},4,"#f5deb2");
     }
   }
@@ -105,33 +115,47 @@ export class AdventureRenderer {
     if(this.particles.length>this.particleLimit)this.particles.splice(0,this.particles.length-this.particleLimit);
   }
   draw(sim:StitchSim,course:Course,dt:number,target:Vec2|null,menu:boolean,reduced:boolean,trail?:TracePoint[]){
-    if(menu&&!reduced)this.menuTick+=dt*60;
-    const c=this.ctx,p=PALETTES[course.theme],s=sim.snapshot(),t=reduced?0:menu?this.menuTick:sim.tick;
-    const atlas=atlasFor(course.theme,p);
+    // Endless numbers count legs. Their entrance identifies the art palette.
+    const scene=course.level.id.startsWith("endless-")?"0"+course.level.id.split("-")[2]:course.number;
+    const c=this.ctx,p=landColors[scene]??PALETTES[course.theme];
+    c.setTransform(this.dpr,0,0,this.dpr,0,0);
+    c.fillStyle=p.sky;c.fillRect(0,0,this.w,this.h);
+    // Menus supply their own hero art and should never run the world painter.
+    if(menu){
+      this.marker=null;
+      if(this.bg.complete&&this.bg.naturalWidth){
+        const h=Math.max(this.h,this.w*this.bg.naturalHeight/this.bg.naturalWidth);
+        c.drawImage(this.bg,0,(this.h-h)/2,h*this.bg.naturalWidth/this.bg.naturalHeight,h);
+      }
+      return;
+    }
+    this.textSize=this.canvas.closest(".large-text")?13:10;
+    const s=sim.snapshot(),t=reduced?0:sim.tick;
+    const atlas=atlasFor(scene,p);
     const seat=this.localSeat,friendSeat=other(seat),local=s.bodies[seat];
     const hero=bodyCenter(local),worldW=this.w/this.scale,worldH=this.h/this.scale;
-    const look=menu?55:this.comfort.cameraLead?Math.min(65,Math.max(-45,local.vel.x*.33)):0;
+    const look=this.comfort.cameraLead?Math.min(65,Math.max(-45,local.vel.x*.33)):0;
     let tx=Math.max(0,Math.min(sim.level.map.widthPx-worldW,hero.x-worldW*.38+look));
-    if(!menu&&s.buddy.connected){
+    if(s.buddy.connected){
       const friend=bodyCenter(s.bodies[friendSeat]),near=Math.min(hero.x,friend.x),far=Math.max(hero.x,friend.x);
       if(far-near<worldW-64)tx=Math.max(far-worldW+32,Math.min(near-32,tx));
       tx=Math.max(0,Math.min(sim.level.map.widthPx-worldW,tx));
     }
     // A trailing friend may use the edge indicator; the next landing must stay
     // visible even on a narrow phone. Never spend all look-ahead on the leash.
-    if(!menu&&local.vel.x>30)tx=Math.max(tx,hero.x-worldW+96);
-    if(!menu&&local.vel.x< -30)tx=Math.min(tx,hero.x-96);
+    if(local.vel.x>30)tx=Math.max(tx,hero.x-worldW+96);
+    if(local.vel.x< -30)tx=Math.min(tx,hero.x-96);
     tx=Math.max(0,Math.min(sim.level.map.widthPx-worldW,tx));
     // A quiet vertical dead zone keeps small hops from bobbing the whole world.
     // High routes and descending landings still move into view before commitment.
     let ty=this.worldY;
-    if(this.frameOnEntry||menu||local.grounded)ty=hero.y-worldH*.72;
+    if(this.frameOnEntry||local.grounded)ty=hero.y-worldH*.72;
     else if(hero.y<this.worldY+worldH*.32)ty=hero.y-worldH*.32;
     else if(hero.y>this.worldY+worldH*.76)ty=hero.y-worldH*.76;
     const hook=s.strands[seat];
     if(hook.phase==="latched"&&"pos" in hook.attach)ty=Math.min(ty,hook.attach.pos.y-worldH*.18);
     ty=Math.max(0,Math.min(sim.level.map.heightPx-worldH,ty));
-    if(!menu){const framed=frameZone({x:tx,y:ty},hero,local.vel,{x:worldW,y:worldH},{x:sim.level.map.widthPx,y:sim.level.map.heightPx},course.level.cameraZones??[]);tx=framed.x;ty=framed.y;}
+    {const framed=frameZone({x:tx,y:ty},hero,local.vel,{x:worldW,y:worldH},{x:sim.level.map.widthPx,y:sim.level.map.heightPx},course.level.cameraZones??[]);tx=framed.x;ty=framed.y;}
     // Extra portrait height belongs to the sky. Frame at the first draw
     // (including a paused or zero-delta draw), then ease only during play.
     ty=Math.min(ty,sim.level.map.heightPx-worldH);
@@ -141,21 +165,20 @@ export class AdventureRenderer {
       this.worldX+=(tx-this.worldX)*(1-Math.exp(-dt*(reduced?6:9)));
       this.worldY+=(ty-this.worldY)*(1-Math.exp(-dt*(local.vel.y>120?13:6)));
     }
-    c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle=p.sky;c.fillRect(0,0,this.w,this.h);
+    const travel=reduced||!this.comfort.parallax?0:this.worldX*this.scale;
     if(this.bg.complete&&this.bg.naturalWidth){
-      const imageH=this.h*1.05,imageW=imageH*this.bg.naturalWidth/this.bg.naturalHeight;
-      const span=Math.max(this.w,imageW),bw=Math.max(this.w,imageW);
-      const shift=reduced||!this.comfort.parallax?0:(this.worldX*.08*this.scale)%span;
-      for(let x=-shift;x<this.w;x+=span)c.drawImage(this.bg,x,0,bw,imageH);
-      if(course.theme==="night"){c.fillStyle="#1c265bbd";c.fillRect(0,0,this.w,this.h);}
-      if(course.theme==="copper"){c.fillStyle="#c4813c26";c.fillRect(0,0,this.w,this.h);}
+      // A single uninterrupted valley: spend at most the cropped width as
+      // the camera traverses the map. The painted panorama does not tile.
+      const aspect=this.bg.naturalWidth/this.bg.naturalHeight;
+      const imageW=Math.max(this.w*1.13,this.h*1.05*aspect);
+      const imageH=Math.max(this.h*1.05,imageW/aspect);
+      const shift=travel*Math.min(.08,(imageW-this.w)/Math.max(1,sim.level.map.widthPx*this.scale-this.w));
+      c.drawImage(this.bg,-shift,(this.h-imageH)*.39,imageW,imageH);
     }
-    // Atmospheric veil keeps foreground collision silhouettes unmistakable.
-    const fog=c.createLinearGradient(0,0,0,this.h);fog.addColorStop(0,course.theme==="night"?"#22264433":"#fff4dc38");fog.addColorStop(1,course.theme==="night"?"#2b315557":"#eedaba70");
-    c.fillStyle=fog;c.fillRect(0,0,this.w,this.h);
-    if(this.comfort.highContrast){c.fillStyle=course.theme==="night"?"#101b35cc":"#fff5dfcc";c.fillRect(0,0,this.w,this.h);}
-    if(course.theme==="night"){
-      for(let i=0;i<24;i++){const x=((i*173-this.worldX*.09)%this.w+this.w)%this.w,y=16+(i*37)%(this.h*.5);ellipse(c,x,y,1.2,1.2,"#ffe8ad");}
+    this.scenery.draw(c,scene,this.w,this.h,travel);
+    if(this.comfort.highContrast){
+      c.fillStyle=course.theme==="night"?"#101b35df":"#fff5dfdf";
+      c.fillRect(0,0,this.w,this.h);
     }
     c.save();c.scale(this.scale,this.scale);c.translate(-this.worldX,-this.worldY);
     const left=Math.max(0,Math.floor(this.worldX/16)-1),right=Math.min(sim.level.map.cols,Math.ceil((this.worldX+worldW)/16)+1);
@@ -189,6 +212,9 @@ export class AdventureRenderer {
           for(let a=x;a<end;a++){
             const exposed=sim.level.map.at(a,y-1)!==Tile.Solid;
             if(exposed){
+              if(!this.comfort.highContrast&&tile===Tile.Solid&&(a%7===0||a%11===6)){
+                atlas.draw(c,"bud",a*16+6,yy);
+              }
               atlas.draw(c,"edge",a*16+8,yy);
               if(tile===Tile.BeltL||tile===Tile.BeltR){c.strokeStyle="#fff1bb";c.lineWidth=.7;const dir=tile===Tile.BeltR?1:-1;for(let e=0;e<2;e++){const bx=a*16+3+e*7+(t*.18%4)*dir;c.beginPath();c.moveTo(bx,yy+1);c.lineTo(bx+dir*2,yy+2.5);c.lineTo(bx,yy+4);c.stroke();}}
               else if(a%9===0&&a>7){
@@ -230,7 +256,7 @@ export class AdventureRenderer {
       if(s.circuitsClosed.includes(bridge.circuit))continue;
       c.strokeStyle=this.comfort.highContrast?"#fff2ce":"#b57d9b";c.lineWidth=1.5;c.setLineDash([3,4]);
       c.beginPath();c.moveTo(bridge.x,bridge.y+3);c.quadraticCurveTo(bridge.x+bridge.width/2,bridge.y+17,bridge.x+bridge.width,bridge.y+3);c.stroke();c.setLineDash([]);
-      rr(c,bridge.x+bridge.width/2-18,bridge.y-15,36,12,3,"#343e47");c.font="bold 6px system-ui";c.textAlign="center";c.fillStyle="#fff0c9";c.fillText("TWO PADS",bridge.x+bridge.width/2,bridge.y-7);
+      this.tag(c,"Two pads",bridge.x+bridge.width/2,bridge.y-10,"#fff0c9");
     }
     for(const cycle of s.cycles){
       const a=cycle.area;if(a.x+a.w<this.worldX||a.x>this.worldX+worldW)continue;
@@ -257,14 +283,23 @@ export class AdventureRenderer {
     if(course.level.practice)drawResidents(c,left,right,t,reduced);
     const buttons=new Set(s.buttonsLeft);
     for(const b of sim.level.buttons){if(!buttons.has(b.id)||b.pos.x<this.worldX-20||b.pos.x>this.worldX+worldW+20)continue;
-      const bob=Math.sin(t*.07+b.id)*1.2;
-      atlas.draw(c,this.comfort.highContrast?"contrast":"button",b.pos.x,b.pos.y+bob);
+      const by=b.pos.y+Math.sin(t*.07+b.id)*1.45;
+      atlas.draw(c,this.comfort.highContrast?"contrast":"button",b.pos.x,by);
+      const shine=(t+b.id*21)%128;
+      if(!reduced&&this.comfort.flashes&&!this.lowPower&&shine<20){
+        c.save();c.translate(b.pos.x-4+shine*.22,by-4.1);
+        const size=.95*Math.sin(shine*Math.PI/20);c.scale(size,size);
+        atlas.draw(c,"sparkle",0,0);c.restore();
+      }
     }
     for(const [i,b] of (course.level.spools??[]).entries()){
       if(!visible(b.x)||s.spoolsTaken.includes(i))continue;const by=b.y+Math.sin(t*.055+i)*2;
-      if(this.comfort.flashes)ellipse(c,b.x,by,12,12,"#ffe09625");
-      atlas.draw(c,"spool",b.x,by);
-      c.fillStyle="#fff1ba";c.font="bold 5px system-ui";c.textAlign="center";c.fillText("✦",b.x,by-14);
+      if(this.comfort.flashes)ellipse(c,b.x,by,15,15,"#ffe0964d");
+      c.save();c.translate(b.x,by);c.rotate(-.18+Math.sin(t*.054+i)*.13);
+      c.beginPath();c.moveTo(-5,0);c.bezierCurveTo(-15,3,-8,13,-14,11+Math.sin(t*.08)*2);
+      c.strokeStyle="#834428";c.lineWidth=2.7;c.stroke();c.strokeStyle="#fbc547";c.lineWidth=1.4;c.stroke();
+      atlas.draw(c,"spool",0,0);c.restore();
+      atlas.draw(c,"sparkle",b.x+8,by-9+Math.sin(t*.086+i)*1.7);
     }
     for(const pin of sim.level.pins){
       if(!visible(pin.pos.x))continue;
@@ -272,6 +307,11 @@ export class AdventureRenderer {
       if(this.comfort.flashes)ellipse(c,pin.pos.x,pin.pos.y,selected?13:8,selected?13:8,selected?"#ffefab40":"#ffe29120");
       atlas.draw(c,"pin",pin.pos.x,pin.pos.y);
       if(selected){
+        if(!reduced&&this.comfort.flashes){
+          const age=t%64/64;
+          c.beginPath();c.arc(pin.pos.x,pin.pos.y,11+age*7,0,Math.PI*2);
+          c.globalAlpha=(1-age)*.8;c.strokeStyle="#fffbd5";c.lineWidth=1.4;c.stroke();c.globalAlpha=1;
+        }
         // The active ring carries four bright, dark-edged stitches even in reduced motion.
         c.save();c.translate(pin.pos.x,pin.pos.y);c.lineCap="round";c.lineJoin="round";
         c.beginPath();
@@ -280,8 +320,11 @@ export class AdventureRenderer {
         }
         c.strokeStyle="#203b3a";c.lineWidth=3.6;c.stroke();
         c.strokeStyle="#fff9d5";c.lineWidth=1.7;c.stroke();c.restore();
-        if(!menu&&hook.phase==="idle"){
-          c.save();c.globalAlpha=.35;c.strokeStyle="#fff5cb";c.setLineDash([1,5]);c.beginPath();c.moveTo(hero.x,hero.y-10);c.lineTo(pin.pos.x,pin.pos.y);c.stroke();c.restore();
+        if(hook.phase==="idle"){
+          c.save();c.globalAlpha=.74;c.setLineDash([.7,6]);c.lineCap="round";
+          c.beginPath();c.moveTo(hero.x,hero.y-10);c.lineTo(pin.pos.x,pin.pos.y);
+          c.strokeStyle="#354236";c.lineWidth=2.4;c.stroke();
+          c.strokeStyle="#fff6d1";c.lineWidth=1.35;c.stroke();c.restore();
         }
       }
     }
@@ -306,7 +349,11 @@ export class AdventureRenderer {
       const x=d.clue.x,y=d.clue.y;
       if(d.kind==="exit"){
         rr(c,x-9,y-12,18,17,3,found?"#7ea88d":"#47575e","#ffdfad");
-        c.font="bold 12px system-ui";c.textAlign="center";c.fillStyle="#fff0c9";c.fillText(found?"✓":"↗",x,y+1);
+        c.save();c.translate(x,y-4);c.lineCap="round";c.lineJoin="round";
+        c.strokeStyle="#fff0c9";c.lineWidth=1.5;c.beginPath();
+        if(found){c.moveTo(-4,0);c.lineTo(-1,3);c.lineTo(4,-3);}
+        else{c.moveTo(-4,4);c.lineTo(4,-4);c.lineTo(-2,-4);c.moveTo(4,-4);c.lineTo(4,2);}
+        c.stroke();c.restore();
       }else{
         // Same three-loop pink/blue seam in every course, legible without glow.
         for(let i=0;i<3;i++){c.strokeStyle=this.comfort.highContrast?"#fff5cf":i%2?"#86d7e9":"#ef94af";c.lineWidth=2;c.beginPath();c.ellipse(x+i*4,y+i*3,4,6,.6,0,Math.PI*2);c.stroke();}
@@ -324,7 +371,7 @@ export class AdventureRenderer {
       for(let e=x-w/2+5;e<x+w/2-3;e+=3){c.beginPath();c.moveTo(e,y-h+5);c.lineTo(e,y-4);c.stroke();}
       rr(c,x-w/2-2,y-h-3,w+4,5,2,"#ddbd7e");rr(c,x-w/2-2,y-3,w+4,5,2,"#caa26c");
       ellipse(c,x,y-h-6,2.6,2.6,lit?"#bdf8bf":"#d3b976");
-      c.font="bold 5.2px system-ui";c.textAlign="center";c.fillStyle=course.theme==="night"?"#ffe8b9":"#374f42";c.fillText(isFinish?(open?"HOME":s.encounter?"MEND THREE KNOTS":"TWO PADS"):(lit?"SAVED":"CHECKPOINT"),x,y-h-12);
+      this.tag(c,isFinish?(open?"Home":s.encounter?"Mend three knots":"Two pads"):(lit?"Saved":"Checkpoint"),x,y-h-15,"#fff0be");
     }
     if(s.encounter)drawEncounter(c,s.encounter,t,reduced,this.comfort.highContrast);
     // Animated scissor bugs and cloth-winged moths.
@@ -361,36 +408,35 @@ export class AdventureRenderer {
     for(const id of sim.present){
       const st=s.strands[id];if(st.phase==="idle"||st.points.length<2)continue;
       const yarn=yarnPoses[id];
-      const hand=yarnHand(s.bodies[id],t,this.land[id],yarn),start=st.points[0];
-      c.lineCap="round";c.lineJoin="round";
-      // Trace the solver's Verlet chain once for all three strands of colour.
-      const width=2.15-.45*Math.min(1,st.tension);
-      c.beginPath();st.points.forEach((pt,i)=>{
-        // Blend the visible chain into the glove; logical rope points stay untouched.
-        const blend=Math.max(0,1-i/Math.min(3,st.points.length-1));
-        const x=pt.x+(hand.x-start.x)*blend,y=pt.y+(hand.y-start.y)*blend;
-        if(i)c.lineTo(x,y);else c.moveTo(x,y);
-      });
-      c.strokeStyle="#3a2d42bc";c.lineWidth=width+1.25;c.stroke();
-      c.strokeStyle=id==="stitch"&&this.outfit.yarn||KNITBIT_COLORS[id].yarn;c.lineWidth=width;c.stroke();
-      c.setLineDash([1,2.2]);c.lineWidth=.6;c.strokeStyle=KNITBIT_COLORS[id].knit;c.stroke();c.setLineDash([]);
+      const hand=yarnHand(s.bodies[id],t,this.land[id],yarn);
+      const color=id==="stitch"&&this.outfit.yarn||KNITBIT_COLORS[id].yarn;
+      drawStrand(c,st.points,hand,st.tension,st.restLen,color,KNITBIT_COLORS[id].knit,st.phase==="flying",reduced);
     }
-    const ghost=!menu?trailAt(trail,sim.tick):null;
+    const onHelmet=s.bodies.stitch.supportId==="circuit-helmet";
+    const braced=helmetReady(sim);
+    const sling=!local.grounded&&local.life==="alive"&&!local.wallDir&&!local.dropTicks&&
+      (local.slingTicks||hook.phase==="latched"&&hook.attach.kind!=="body");
+    if(sling)slingCue(c,hero,local.vel.x,Math.min(local.vel.y,-sim.movement.jumpVel*.72),sim.movement.gravity);
+    const ghost=trailAt(trail,sim.tick);
     if(ghost){
       c.save();c.globalAlpha=.23;
       drawRobot(c,{...s.bodies.stitch,pos:ghost,life:"alive",crouching:false},t,0,1,null);
-      c.globalAlpha=.65;c.font="bold 4.8px system-ui";c.textAlign="center";c.fillStyle="#fff1ca";c.fillText("BEST TRAIL",ghost.x+7,ghost.y-26);c.restore();
+      c.globalAlpha=.65;this.tag(c,"Best",ghost.x+7,ghost.y-26,"#fff1ca");c.restore();
     }
     for(const id of [friendSeat,seat]){
       const k=s.bodies[id];if(k.life==="ghost")continue;
       const personality=this.personality.pose(id,s,reduced);
-      const gesture=id==="circuit"&&!menu?this.personality.gesture(s,reduced,course.level.spools??[],!!sim.cfg.aiPartner):null;
+      const gesture=id==="circuit"?this.personality.gesture(s,reduced,course.level.spools??[],!!sim.cfg.aiPartner):null;
       drawRobot(c,k,t,this.land[id],1,yarnPoses[id],!reduced&&this.comfort.flashes,personality.mood,personality.idle,gesture,this.outfit);
-      if(menu)continue;
-      const labelY=k.pos.y+(id==="stitch"?-25:-18);
-      c.font="bold 4.8px system-ui";c.textAlign="center";c.fillStyle=id==="stitch"?"#fff8db":"#bdefff";
-      const label=id===seat?"YOU":id.toUpperCase();
-      c.strokeStyle="#25443c";c.lineWidth=1.7;c.strokeText(label,k.pos.x+7,labelY);c.fillText(label,k.pos.x+7,labelY);
+      const labelY=k.pos.y-(id==="stitch"?30:this.outfit.hat?27:23);
+      if(id==="circuit"&&braced){
+        helmetCue(c,k.pos.x+7,k.pos.y,t,onHelmet);
+      }else{
+        const near=Math.abs(local.pos.x-k.pos.x)*this.scale<this.textSize*3.65&&Math.abs(local.pos.y-k.pos.y)*this.scale<66;
+        if(!(id===friendSeat&&near)&&!(id===seat&&sling)){
+          this.tag(c,id===seat?"You":id==="circuit"?"Circuit":"Stitch",k.pos.x+7,labelY,id==="stitch"?"#ffdae0":"#bdefff");
+        }
+      }
       // Fixed shapes replace flashing invulnerability and color-only warnings.
       const symbol=k.life==="doomed"?"!":s.buddy.catcher===id?"↟":k.stompGrace>0?"◇":s.strands[id].tension>.78?"!":"";
       if(symbol){
@@ -398,12 +444,6 @@ export class AdventureRenderer {
         c.fillStyle="#fff5cf";c.font="bold 9px system-ui";c.fillText(symbol,k.pos.x+7,labelY-6);
       }
       if(s.chains[id]>1){c.font="bold 7px system-ui";c.fillStyle="#fff0ba";c.strokeStyle="#354946";c.lineWidth=2;c.strokeText(`×${s.chains[id]} CHAIN`,k.pos.x+7,labelY-21);c.fillText(`×${s.chains[id]} CHAIN`,k.pos.x+7,labelY-21);}
-    }
-    if(menu){
-      // Both use the same art and scale as gameplay, including Circuit's 80% stature.
-      const bx=this.worldX+worldW*.62,by=this.worldY+worldH*.8;
-      drawRobot(c,{...s.bodies.stitch,pos:{x:bx-35,y:by},vel:{x:0,y:0},facing:1,grounded:true},t,0,2.6,null,false,"neutral",0,null,this.outfit);
-      drawRobot(c,{...s.bodies.circuit,pos:{x:bx+30,y:by},vel:{x:0,y:0},facing:-1,grounded:true},t,0,2.6,null,false,"neutral",0,null,this.outfit);
     }
     if(reduced||!this.comfort.particles)this.particles.length=0;
     if(this.particles.length>this.particleLimit)this.particles.length=this.particleLimit;
@@ -413,16 +453,20 @@ export class AdventureRenderer {
       this.particles[live++]=pt;
       c.globalAlpha=pt.life;ellipse(c,pt.x,pt.y,pt.r,pt.r*.6,pt.color);}
     c.globalAlpha=1;this.particles.length=live;
-    if(this.authoring&&!menu)drawAuthoring(c,sim,{x:this.worldX,y:this.worldY,w:worldW,h:worldH});
+    if(this.authoring)drawAuthoring(c,sim,{x:this.worldX,y:this.worldY,w:worldW,h:worldH});
     c.restore();
     this.marker=null;
-    if(!menu){
+    {
       const name=friendSeat==="stitch"?"Stitch":"Circuit",companion=bodyCenter(s.bodies[friendSeat]);
       const sx=(companion.x-this.worldX)*this.scale,sy=(companion.y-this.worldY)*this.scale;
       const left=sx<8,right=sx>this.w-8,above=sy<8,below=sy>this.h-8;
       if(left||right||above||below){
         const x=left?50:right?this.w-50:this.w/2;
-        const y=left||right?this.h*.55:above?Math.min(90,this.h*.3):this.h-42;
+        let y=left||right?this.h*.55:above?Math.min(90,this.h*.3):this.h-42;
+        const hx=(hero.x-this.worldX)*this.scale,hy=(hero.y-this.worldY)*this.scale;
+        if(Math.abs(hx-x)<46+12*this.scale&&hy-y<24+30*this.scale&&y-hy<24+12*this.scale){
+          y=hy>this.h*.56?Math.max(32,hy-33*this.scale-24):Math.min(this.h-26,hy+13*this.scale+28);
+        }
         this.marker={x,y,width:84,height:44};
         rr(c,x-42,y-16,84,32,16,"#164d47f2","#fff6d8");
         c.fillStyle="#ecfffb";c.font="bold 12px system-ui";c.textAlign="center";
@@ -430,6 +474,18 @@ export class AdventureRenderer {
       }
     }
     this.lastTick=sim.tick;
+  }
+  /** World anchors with a physical text floor on small landscape displays. */
+  private tag(c:CanvasRenderingContext2D,text:string,x:number,y:number,ink:string){
+    const size=Math.max(this.textSize/this.scale,6);
+    c.save();c.textAlign="center";c.font="800 "+size+"px Nunito,system-ui";
+    const w=c.measureText(text).width+size*1.2,h=size*1.55;
+    if(x>=this.worldX&&x<=this.worldX+this.w/this.scale){
+      x=Math.min(this.worldX+this.w/this.scale-w/2-1,Math.max(this.worldX+w/2+1,x));
+      c.lineWidth=.64;rr(c,x-w/2,y-h/2,w,h,h/2,"#173b3af0","#fff8d9");
+      c.fillStyle=this.comfort.highContrast?"#fff":ink;c.fillText(text,x,y+size*.34);
+    }
+    c.restore();
   }
   private flower(c:CanvasRenderingContext2D,x:number,y:number,theme:string,t:number,lean=0){
     const tip=x+Math.sin(t*.018+x)*.5+lean;

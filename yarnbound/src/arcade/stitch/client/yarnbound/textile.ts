@@ -87,3 +87,66 @@ export function braid(c:Canvas,points:Vec2[],tension:number,winch:number,tick:nu
   c.lineWidth=.58;c.strokeStyle="#fff5db";c.setLineDash([.95,1.45]);c.stroke();
   c.setLineDash([]);c.lineDashOffset=0;
 }
+
+/** The knots follow the same interpolated chain as the yarn. Only the first
+ * few points move with the glove. Rest length drives the winding highlights. */
+export function drawStrand(
+  c:Canvas,points:Vec2[],hand:Vec2,tension:number,length:number,
+  yarn:string,twist:string,flying:boolean,reduced:boolean
+){
+  const count=points.length,start=points[0],end=points[count-1];
+  const width=2.8-.66*Math.min(1,tension);
+  c.save();c.lineCap="round";c.lineJoin="round";
+  c.beginPath();c.moveTo(hand.x,hand.y);
+  let x=hand.x,y=hand.y;
+  for(let i=1;i<count;i++){
+    const blend=Math.max(0,1-i/Math.min(3,count-1)),pt=points[i];
+    const nextX=pt.x+(hand.x-start.x)*blend,nextY=pt.y+(hand.y-start.y)*blend;
+    c.quadraticCurveTo(x,y,(x+nextX)/2,(y+nextY)/2);
+    x=nextX;y=nextY;
+  }
+  c.lineTo(end.x,end.y);
+  c.strokeStyle="#382537";c.lineWidth=width+1.45;c.stroke();
+  c.strokeStyle=yarn;c.lineWidth=width;c.stroke();
+  c.setLineDash([1.3,2.6]);c.lineDashOffset=reduced?0:-length%3.9;
+  c.strokeStyle=twist;c.lineWidth=width*.64;c.stroke();
+  c.strokeStyle="#fff5d9";c.setLineDash([.6,3.3]);c.lineWidth=.82;c.stroke();
+  c.setLineDash([]);
+  c.beginPath();c.arc(end.x,end.y,flying?3.4:2.6,0,Math.PI*2);
+  c.fillStyle=yarn;c.fill();c.lineWidth=1.1;c.strokeStyle="#593247";c.stroke();
+  c.beginPath();c.arc(end.x,end.y,1.7,3,5.4);c.strokeStyle="#fff1d7";c.stroke();
+  c.restore();
+}
+
+/** A short arc shows the transferable momentum, never a promised landing.
+ * Gravity, speed and take-off angle use world units. */
+export function slingCue(c:Canvas,center:Vec2,vx:number,vy:number,gravity:number){
+  c.save();c.lineCap="round";c.lineJoin="round";
+  c.beginPath();
+  for(let i=0;i<4;i++){
+    const a=.085+i*.025,b=a+.011;
+    c.moveTo(center.x+vx*a,center.y+vy*a+gravity*a*a*.5);
+    c.lineTo(center.x+vx*b,center.y+vy*b+gravity*b*b*.5);
+  }
+  c.strokeStyle="#563346";c.lineWidth=3.6;c.stroke();
+  c.strokeStyle="#ffe88e";c.lineWidth=1.9;c.stroke();
+  c.restore();
+}
+
+/** Only visible while the real cooperative support is available. */
+export function helmetCue(c:Canvas,x:number,y:number,t:number,occupied:boolean){
+  c.save();c.translate(x,y);
+  c.lineCap="round";c.lineJoin="round";c.beginPath();
+  for(const d of [-1,1]){
+    c.moveTo(7*d,-.8);c.lineTo(12*d,-.8);c.lineTo(14*d,-3);
+    if(occupied){
+      c.moveTo(11*d,-6);c.lineTo(14*d,-9);c.lineTo(17*d,-6);
+    }
+  }
+  if(!occupied){
+    c.translate(0,Math.sin(t*.1)*1.1);
+    for(const a of [-12,-7]){c.moveTo(-4,a);c.lineTo(0,a-3);c.lineTo(4,a);}
+  }
+  c.strokeStyle="#193f46";c.lineWidth=3.6;c.stroke();
+  c.strokeStyle="#a9fff0";c.lineWidth=1.8;c.stroke();c.restore();
+}
