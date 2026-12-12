@@ -53,7 +53,7 @@ async function host() {
   app.get("/host.js", async (_, res) => res.type("text/javascript").send(bundle.outputFiles[0].text));
   app.get("/game/*", async (req, res) => {
     const file = req.params["*"] || "index.html";
-    const mime = { ".html":"text/html", ".js":"text/javascript", ".css":"text/css",
+    const mime = { ".woff2":"font/woff2", ".html":"text/html", ".js":"text/javascript", ".css":"text/css",
       ".webmanifest":"application/manifest+json", ".webp":"image/webp", ".png":"image/png" };
     const type = mime[extname(file)];
     if (!type || !/^(?:chunks\/|stitch-yarnbound\/)?[\w-]+\.[\w]+$/.test(file)) return res.code(404).send();

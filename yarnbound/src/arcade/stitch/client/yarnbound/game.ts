@@ -561,9 +561,9 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     nextDraw=nextDraw&&now-nextDraw<interval?nextDraw+interval:now+interval;
     if(disposed)return;const frameStart=performance.now(),wasPlaying=state==="playing";let steps=0;
     const dt=Math.min(.08,(now-(last||now))/1000);last=now;
-    if(drawCover&&$(".yb-home")){
+    if(state==="menu"||state==="map"||state==="result"){
       if(lights)lights.draw(sim,currentCourse().theme,false);
-      if(!progress.preferences.reduced&&!manual)drawCover(Math.floor(now/40)*2.4);
+      if(drawCover&&!progress.preferences.reduced&&!manual)drawCover(Math.floor(now/40)*2.4);
       if(!manual)frame=requestAnimationFrame(frameLoop);
       return;
     }
@@ -592,7 +592,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     if(now>toastUntil)toast.classList.remove("visible");
     if(now>captionUntil)$(".yb-caption").hidden=true;
     gestures.update(sim,state==="playing"&&!runCoop);
-    renderer.draw(sim,currentCourse(),manual?manualDelta:dt,autoTarget(sim,renderer.localSeat),state==="menu"||state==="map",progress.preferences.reduced,(special==="trial"||(!special&&progress.preferences.trail))&&!runCoop&&sim.cfg.badge==="none"?progress.courses[currentCourse().level.id]?.trail:undefined);
+    renderer.draw(sim,currentCourse(),manual?manualDelta:dt,autoTarget(sim,renderer.localSeat),false,progress.preferences.reduced,(special==="trial"||(!special&&progress.preferences.trail))&&!runCoop&&sim.cfg.badge==="none"?progress.courses[currentCourse().level.id]?.trail:undefined);
     if(lights){
       try{lights.draw(sim,currentCourse().theme,wasPlaying&&!progress.preferences.lowPower&&!progress.preferences.reduced&&progress.preferences.comfort.particles);}
       catch{lights.dispose();lights=undefined;}
