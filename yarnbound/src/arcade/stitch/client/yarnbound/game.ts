@@ -1,3 +1,10 @@
+import * as Race from "./racing";
+import * as TP from "./tapestry";
+import {mountVillage,visitors} from "./village";
+import {album,bossResult,guardians,RibbonRun,welcomeBoss} from "./album";
+import {BOSSES,BOSS_STORIES} from "../../levels/bosses";
+import {wonderHandle,counterweight} from "../../sim/world/wonders";
+import {teamMoves} from "../../sim/actor/team";
 import {beginWeave,freshSeed,validSeed,task,goalMet,settle,weavePage,legPage,total,type WeaveRun} from "./weave";
 import {legSeed,endlessCourse} from "../../levels/endless";
 import {cover,homePage,symbol} from "./home";
@@ -25,7 +32,7 @@ import { encounterCue } from "./feedback";
 import { TUG_TICKS } from "../../sim/world/encounter";
 import { DeviceCheck } from "./device";
 import { AdventureRenderer } from "./render";
-import { AdventureInput, onHandle as atHandle, autoTarget } from "./input";
+import { AdventureInput, onHandle as atHandle, autoTarget, approachingRing } from "./input";
 import { StitchAudio } from "../audio/audio";
 import { packById } from "../../packs";
 import type { SimEvent } from "../../sim/core/events";
@@ -67,10 +74,17 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   let weave:WeaveRun=beginWeave("YARN");
   let nextStretch:WeaveRun|null=null;
   let settled:{score:number;bestChain:number;stars:number}|null=null;
-  type RunKind="endless"|"daily"|"remix"|"trial";
+  let ribbons=new RibbonRun();
+  let racer:Race.Pace|undefined;
+  let expedition:TP.Run|undefined;
+  let spec:ReturnType<typeof TP.prepare>|undefined;
+  let expeditionScore=0;
+  let rush:number|null=null;
+  const raceInvite=Race.readInvite(location.hash);
+  type RunKind="tapestry"|"endless"|"daily"|"remix"|"trial";
   let special:RunKind|null=null,first=false,day="",extra:Modifier|undefined;
   let courseVariant:typeof COURSES[number]|null=null;
-  const currentCourse=()=>courseVariant??(index===-2?MENDING_ROOM:index===-1?PLAYGROUND:COURSES[index]);
+  const currentCourse=()=>courseVariant??(index<=-2?BOSSES[-index-2]:index===-1?PLAYGROUND:COURSES[index]);
   let sim:StitchSim,brain:AgentBrain,agentInput:InputState=emptyInput(1);
   let trail:TracePoint[]=[],retries=0,frame=0,last=0,acc=0,disposed=false,hudTick=-1,toastUntil=0,toastText="",toastPriority=0,lastSign=-1;
   let lastCheckpoint=-1,resultShown=false,mode:AgentMode="follow",lastReport:AdventureReport|null=null;
@@ -156,7 +170,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     updateSound();settings.applyTouch();
     if(sim)sim.setSliders({...sim.getSliders(),reduceFlashing:p.reduced||!c.flashes});
   }
-  let residents=neighbors(progress);
+  let residents=visitors(progress);
   let journey=new Journey();
   let flourish=new Flourish();
   const tally=$(".yb-flourish");
@@ -171,12 +185,15 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   }
   bank();
   const reset=(n:number)=>{
-    residents=neighbors(progress);
+    residents=visitors(progress);
+    renderer.village=progress;
     renderer.outfit=appearance(progress.wardrobe);
     director=new Director();audio.phrase="build";
     bonusReady=false;journey=new Journey();flourish=new Flourish();tally.hidden=true;index=n;toastUntil=0;toastPriority=0;retries=0;lastSign=-1;lastCheckpoint=-1;resultShown=false;lastReport=null;mode=progress.preferences.waitAtStart&&!runCoop?"hold":"follow";
     const course=currentCourse();
-    sim=new StitchSim({aiPartner:!runCoop,level:course.level,movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS,agentMode:mode,reduceFlashing:progress.preferences.reduced},seed:runSeed,bodies:["stitch","circuit"],startThreads:special?1:5,singleLife:special==="endless",badge:special||room||opts.cabinet?"none":progress.preferences.badge,checkpointRetries:!!opts.cabinet||!!room||!special&&(index<0||!progress.preferences.challenge)});
+    ribbons=new RibbonRun();
+    const config=special==="tapestry"?spec:undefined;
+    sim=new StitchSim({aiPartner:!runCoop,level:course.level,movement:config?.movement??ADVENTURE_MOVEMENT,sliders:{...(config?.sliders??ADVENTURE_SLIDERS),agentMode:mode,reduceFlashing:progress.preferences.reduced},seed:runSeed,bodies:["stitch","circuit"],startThreads:special?1:5,singleLife:special==="endless"||special==="tapestry",badge:special||room||opts.cabinet||n<=-2?"none":progress.preferences.badge,checkpointRetries:!!opts.cabinet||!!room||!special&&(index<0||!progress.preferences.challenge)});
     brain=new AgentBrain({id:"circuit",seed:runSeed,graph:buildPlatformGraph(sim.level,sim.movement),mc:sim.movement});
     agentInput=emptyInput(1);input.clear();input.togglePull=progress.preferences.togglePull;acc=0;renderer.reset(sim);trail=[[0,sim.bodies.stitch.pos.x,sim.bodies.stitch.pos.y]];root.dataset.theme=course.theme;
     $("[data-hud=name]").textContent=course.level.name;$("[data-hud=number]").textContent=course.number;
@@ -204,7 +221,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   };
   function showTitle(){
     log.end("title");renderer.localSeat="stitch";saveSuspend();runActive=false;
-    special=null;courseVariant=null;state="menu";refresh();reset(0);syncState();
+    rush=null;special=null;courseVariant=null;state="menu";refresh();reset(0);syncState();
     const next=COURSES.find(c=>!progress.courses[c.level.id]);
     const label=Object.keys(progress.courses).length&&next?next.level.name:"";
     overlay.innerHTML=homePage(label,suspended?COURSES[suspended.course].level.name:"",roomsEnabled(),progress.preferences.coop);
@@ -222,7 +239,14 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     weave=beginWeave(validSeed(seed)?seed:freshSeed());
     overlay.innerHTML=weavePage(progress.weave,weave.seed,!!seed);
   }
-  const start=(n:number,kind:RunKind|null=null)=>{
+  function openPanel(content:()=>string){
+    saveSuspend();refresh();state="map";syncState();overlay.innerHTML=content();
+  }
+  function showTapestry(){openPanel(()=>TP.home(progress.tapestry,new Date()));}
+  const start=(n:number,kind:RunKind|null=null,challenger?:Race.Ghost)=>{
+    if(n>=-1)rush=null;
+    racer=kind==="trial"?new Race.Pace(n,progress,challenger):undefined;
+    spec=kind==="tapestry"&&expedition?TP.prepare(expedition):undefined;
     saveSuspend();
     log.end("restart");special=kind;first=false;
     const today=daily(new Date());
@@ -232,16 +256,21 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       save();
       if(!storageAvailable)first=false;
     }
-    runSeed=kind==="endless"?legSeed(weave.seed,weave.leg):kind==="daily"?today.seed:kind==="remix"?"remix-"+COURSES[n].level.id:opts.seed??"yarnbound-2026";
+    runSeed=spec?spec.seed:kind==="endless"?legSeed(weave.seed,weave.leg):kind==="daily"?today.seed:kind==="remix"?"remix-"+COURSES[n].level.id:opts.seed??"yarnbound-2026";
     runCoop=!opts.cabinet&&!special&&progress.preferences.coop;
-    courseVariant=kind==="endless"?endlessCourse(weave.seed,weave.leg):kind==="daily"||kind==="remix"?variant(COURSES[n],runSeed,kind,kind==="remix"?extra:undefined):null;
+    courseVariant=spec?spec.course:kind==="endless"?endlessCourse(weave.seed,weave.leg):kind==="daily"||kind==="remix"?variant(COURSES[n],runSeed,kind,kind==="remix"?extra:undefined):null;
     resumedRun=false;reset(n);runActive=true;
     log.start(runSeed,currentCourse().level.id,runCoop,{runKind:special,modifier:extra,badge:sim.cfg.badge,challenge:!sim.cfg.checkpointRetries,aiPartner:!runCoop,startThreads:sim.cfg.startThreads,checkpointRetries:sim.cfg.checkpointRetries},opts.cabinet?.matchId);
     state="playing";syncState();saveSuspend();void audio.resume();
+    if(kind==="tapestry"&&expedition){
+      const card=TP.view(expedition);
+      expeditionScore=expedition.score;
+      announce(card.goal+" · "+card.hint,3.2,1);return;
+    }
     if(kind==="endless"){
       const goal=task(weave);announce(goal.text+" · +"+goal.bonus+" bonus",2.6,1);return;
     }
-    const greeting=runCoop?"":recall(progress.memory,currentCourse().level.id);announce(greeting?"Circuit · "+greeting:`${currentCourse().number} · ${currentCourse().subtitle}${sim.cfg.badge!=="none"?" · "+BADGES[sim.cfg.badge??"none"].name:""}`,3);};
+    const greeting=runCoop||n<0?"":recall(progress.memory,currentCourse().level.id);announce(greeting?"Circuit · "+greeting:`${currentCourse().number} · ${currentCourse().subtitle}${sim.cfg.badge!=="none"?" · "+BADGES[sim.cfg.badge??"none"].name:""}`,3);};
   function resumeSaved(){
     const saved=suspended;if(!saved)return;
     courseVariant=null;special=null;runSeed=saved.seed;runCoop=saved.coop;progress.preferences.coop=saved.coop;progress.preferences.challenge=saved.challenge;progress.preferences.badge=saved.badge??"none";reset(saved.course);
@@ -280,7 +309,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
           const elapsed=time(sim.outcome.stats.timeMs);
           const key=currentCourse().level.id;
           progress.courses[key]=mergeRun(progress.courses[key],{time:sim.outcome.stats.timeMs,retries,spoolIds:sim.snapshot().spoolsTaken,discoveries:sim.snapshot().discoveries,skyThread:sim.threadFound,par:currentCourse().par,eligible:false});
-          bank();save();
+          ribbons.bank(progress,sim,index,true);bank();save();
           leaveRoom("You reached the loom together in "+elapsed+".");
         }
       }else if(m.type==="pause"){
@@ -303,11 +332,11 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       return;
     }
     const goal=special==="endless"?task(weave):null;
-    const title=goal?"Stretch "+weave.leg+" · "+weave.seed:special||"Thread held";
+    const title=special==="tapestry"&&expedition?"Stretch "+expedition.leg:goal?"Stretch "+weave.leg+" · "+weave.seed:special||"Thread held";
     overlay.innerHTML=`<section class="yb-panel pause-sheet" role="dialog" aria-modal="true" aria-label="Game paused">
       <div class="yb-kicker">${title.toUpperCase()}</div>
       <h2>${escape(currentCourse().level.name)}</h2>
-      <p>${goal?goal.text+(bonusReady?" ✓":"")+" · +"+goal.bonus:runCoop?"Playing together":special?"Solo with Circuit":"Tap Circuit to wait. Swipe from Circuit to send them ahead."}</p>
+      <p>${special==="tapestry"&&expedition?[TP.view(expedition).goal,...TP.view(expedition).patterns].join(" · "):goal?goal.text+(bonusReady?" ✓":"")+" · +"+goal.bonus:runCoop?"Playing together":special?"Solo with Circuit":"Tap Circuit to wait. Swipe from Circuit to send them ahead."}</p>
       <button class="yb-primary" data-ui="resume">Keep going <span>→</span></button>
       <div class="seam-actions">
         <button class="yb-secondary" data-ui="map">Map</button>
@@ -315,7 +344,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
         <button class="yb-secondary" data-ui="options">Options</button>
       </div>
       <div class="seam-actions">
-        <button class="yb-text-button" data-ui="retry">${goal?"Restart weave":special==="daily"?"Practice daily":"Restart"}</button>
+        <button class="yb-text-button" data-ui="retry">${special==="tapestry"?"Restart run":goal?"Restart weave":special==="daily"?"Practice daily":"Restart"}</button>
         <button class="yb-text-button" data-ui="device">Device check</button>
         <button class="yb-text-button" data-ui="title">Title screen</button>
       </div>
@@ -336,6 +365,15 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     overlay.innerHTML=`<section class="yb-panel yb-options" role="dialog" aria-modal="true" aria-label="Play options"><div class="yb-kicker">MAKE YOURSELF AT HOME</div><h2>Play your way.</h2>
       <details open><summary>Controls & partnership</summary>
       <p class="yb-help">Tap Yarn to latch. Hold to climb, then lift to release. Jump from a ring to sling forward. From a standstill, swipe down on Jump to drop through a thin shelf.</p>
+      <details class="field-kit"><summary>Six tricks to try together</summary>
+        <p>When no ring is lit, hold Yarn for a beat.</p>
+        <p><b>Slingshot</b> · Run with Circuit close and release while moving.</p>
+        <p><b>Toss</b> · Stand beside a braced partner and release while still. In co-op your partner holds Yarn too.</p>
+        <p><b>Bridge</b> · Stand apart on level ground and release. Jump off the woven line for a trampoline boost.</p>
+        <p><b>Parasol</b> · Hold Yarn away from a ring as you descend.</p>
+        <p><b>Relay</b> · From a swing, cast again toward Circuit’s next ring.</p>
+        <p><b>Scramble</b> · Steer into a wall and jump up it.</p>
+      </details>
       <p class="yb-help">Slide from Yarn to Jump for a sling. Jump from a waiting partner’s helmet for extra height.</p>
       <button class="yb-secondary" data-setting="bindings">Keyboard & controller bindings <span>→</span></button>
       <button class="yb-secondary" data-setting="touch">Arrange touch controls <span>→</span></button>
@@ -365,8 +403,8 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     const encounter=s.encounter;
     $("[data-hud=encounter]").hidden=!encounter||state!=="playing";
     if(encounter){
-      $("[data-hud=knots]").textContent=`TANGLEKEEPER · ${3-encounter.hits} ${3-encounter.hits===1?"knot":"knots"}`;
-      const message=encounterCue(encounter);
+      $("[data-hud=knots]").textContent=`${BOSS_STORIES[Math.max(0,BOSSES.indexOf(currentCourse()))].name.toUpperCase()} · ${3-encounter.hits} ${3-encounter.hits===1?"knot":"knots"}`;
+      const message=encounterCue(encounter,sim.strands[renderer.localSeat].phase==="latched");
       if($("[data-hud=encounter-instruction]").textContent!==message)$("[data-hud=encounter-instruction]").textContent=message;
       $<HTMLProgressElement>("[data-hud=tug]").value=encounter.charge;
       $<HTMLProgressElement>("[data-hud=tug]").max=TUG_TICKS;
@@ -394,6 +432,11 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       }
       $("[data-hud=retry]").textContent=(bonusReady?"✓ ":"")+total(weave,style,s.buttons).toLocaleString("en-US")+" pts";
     }
+    if(special==="trial"&&racer)$("[data-hud=retry]").textContent=racer.label();
+    if(special==="tapestry"&&expedition){
+      if(!sim.outcome)expeditionScore=TP.total(expedition,flourish.summary(),s.buttons,sim.patterns?.lightning);
+      $("[data-hud=retry]").textContent=expeditionScore.toLocaleString("en-US")+" pts";
+    }
     $("[data-hud=mode]").textContent=runCoop?'Player 2':({follow:'Following',lead:'Leading',hold:'Holding',save:'Rescuing',mimic:'Mirroring'}[mode]);
     const st=sim.strands[renderer.localSeat];
     const ring=autoTarget(sim,renderer.localSeat),latched=st.phase==="latched";
@@ -405,7 +448,23 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     $("[data-hud=yarn]").textContent=s.buddy.catcher?"Safe catch!":
       latched?"Slide to Jump to sling":ring?progress.preferences.toggleYarn?"Tap to reel · tap to let go":"Tap to latch · hold to reel":
       runCoop?"Buddy line automatic":mode==="hold"?"Tap Circuit to follow":"Tap Circuit to wait";
-    if(onHandle)$("[data-hud=yarn]").textContent=encounterCue(encounter!);
+    const hand=renderer.localSeat,k=sim.bodies[hand],duo=sim.team[hand],w=sim.wonders;
+    const hint=(name:string,message:string)=>{
+      $(".yb-yarn span").textContent=name;
+      $(".yb-yarn").setAttribute("aria-label",message);
+      $("[data-hud=yarn]").textContent=message;
+    };
+    if(onHandle)hint("TUG",encounter?.id==="bobbin-baron"&&encounter.phase==="open"?encounterCue(encounter):encounter?.tugging?"Keep holding":"Hold Yarn together");
+    else if(w&&wonderHandle(sim,hand)){
+      $(".yb-yarn").classList.add("is-ready");
+      hint("TUG",w.powered?"Hold Yarn to open the bow":counterweight(sim,hand==="stitch"?"circuit":"stitch")?"Hold Yarn to wind the spindle":"Bring both friends to the spindle");
+    }else if(duo.charge>0){
+      const gap=Math.abs(sim.bodies.stitch.pos.x-sim.bodies.circuit.pos.x);
+      hint("TEAM",duo.charge<12?"Keep holding Yarn":Math.abs(k.vel.x)>15?"Release for slingshot":gap>54?"Release for bridge":"Release to toss");
+    }else if(duo.gliding)hint("GLIDE","Lift to drop");
+    else if(!latched&&!ring&&st.phase==="idle"&&!approachingRing(sim,hand)&&s.buddy.connected&&!s.buddy.catcher&&mode!=="hold"&&!duo.locked&&duo.glideTicks<88){
+      hint("YARN",k.grounded?"Hold Yarn for a team move":"Hold Yarn to glide");
+    }
     const status=yarnStatus(sim,input.pullRequested("stitch"),mode==="hold");
     const cue=$("[data-hud=state]");cue.textContent=`${status.symbol}  ${status.text}`;
     cue.hidden=state!=="playing"||sim.tick<1||status.symbol==="∞";cue.classList.toggle("urgent",status.urgent);
@@ -422,12 +481,29 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
         journey.catches.length?journey.catches.length+" "+(journey.catches.length===1?"catch":"catches"):"",gain>0?"+"+gain+" wardrobe buttons":""].filter(Boolean);
       return items.length?`<div class="weave-bonus">${items.join(" · ")}</div>`:"";
     };
-    if(index===-2){
-      if(result==="complete")progress.tanglekeeper=true;
-      progress.bestChain=Math.max(progress.bestChain??0,stats.bestChain??0);save();
-      runActive=false;state="result";syncState();
-      overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Tanglekeeper result"><div class="yb-kicker">THREE KNOTS. TWO FRIENDS.</div><h2>A gentler giant.</h2><p>You and Circuit untangled the Tanglekeeper. The Mender’s crest is yours.</p><div class="yb-medals" aria-label="Mender’s crest earned">✦</div><p class="yb-help">Best stomp chain: ${stats.bestChain??0}. Your adventure resume is waiting.</p><button class="yb-primary" data-ui="encounter">One more duet →</button><button class="yb-secondary" data-ui="map">Return to the patchwork map</button></section>`;
+    if(special==="tapestry"&&expedition){
+      refresh();
+      const won=result==="complete";
+      const out=TP.settle(progress.tapestry,expedition,won,stats,flourish.summary(),
+        journey.catches.length,sim.patterns?.lightning,sim.patterns?.perfect);
+      expeditionScore=out.score;
+      if(out.buttons)reward(progress.wardrobe,out.rewardKey,out.buttons);
+      if(won&&expedition.boss)welcomeBoss(progress,BOSSES.indexOf(course));
+      runActive=false;save();state="result";syncState();overlay.innerHTML=out.html;
       return;
+    }
+    if(index<=-2){
+      const guardian=-index-2;
+      if(result!=="complete"){
+        rush=null;runActive=false;state="result";syncState();
+        overlay.innerHTML=guardians(progress);return;
+      }
+      welcomeBoss(progress,guardian);
+      progress.bestChain=Math.max(progress.bestChain??0,stats.bestChain??0);
+      if(rush!==null)rush+=stats.timeMs+5000*stats.deaths;
+      runActive=false;state="result";syncState();
+      overlay.innerHTML=bossResult(progress,guardian,rush,stats.timeMs);
+      save();return;
     }
     if(index<0){
       runActive=false;state="result";syncState();
@@ -456,19 +532,21 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
         if(!extra)progress.attempts[key]=Math.min(progress.attempts[key]??Infinity,stats.timeMs);
         reward(progress.wardrobe,key,5);
       }
-      if(special==="trial"&&win){
-        progress.courses[course.level.id]=mergeRun(progress.courses[course.level.id],{time:stats.timeMs,retries:0,spoolIds:sim.snapshot().spoolsTaken,par:course.par,trail,skyThread:sim.threadFound,discoveries:sim.snapshot().discoveries});
+      if(special==="trial"&&win&&(!index||progress.courses[COURSES[index-1].level.id])){
+        progress.courses[course.level.id]=mergeRun(progress.courses[course.level.id],{time:stats.timeMs,retries:stats.deaths,spoolIds:sim.snapshot().spoolsTaken,par:course.par,trail:stats.deaths?undefined:trail,skyThread:sim.threadFound,discoveries:sim.snapshot().discoveries});
         bank();
       }
       runActive=false;save();state="result";syncState();
       overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-label="Run complete"><div class="yb-kicker">${special==="daily"?first?"FIRST ATTEMPT":"PRACTICE":special.toUpperCase()}</div>
         <h2>${win?(stats.timeMs/1000).toFixed(2)+" s":"Thread slipped!"}</h2>
         <p>${course.level.name}</p>${highlights()}
+        ${special==="trial"&&racer?racer.result(stats.timeMs,win,trail,stats.deaths):""}
         <button class="yb-secondary" data-ui="retry">${special==="daily"?"Practice daily":"Run again"} →</button>
         <button class="yb-primary" data-ui="runs">More runs →</button>
         <button class="yb-secondary" data-ui="title">Title screen</button></section>`;
       return;
     }
+    const newRibbons=opts.cabinet?[]:ribbons.bank(progress,sim,index,!resumedRun&&sim.cfg.badge==="none");
     let medals=0;
     let best=false;
     if(result==="complete"){
@@ -488,6 +566,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     const won=result==="complete",collection=progress.courses[course.level.id]?.spools??(won?spools:0),swift=!!progress.courses[course.level.id]?.swift;
     overlay.innerHTML=`<section class="yb-panel yb-result" role="dialog" aria-modal="true" aria-label="Course result"><div class="yb-kicker">${won?(index===5?'THE TAPESTRY IS HOME':'ANOTHER PIECE, WOVEN TOGETHER'):'A LITTLE THREAD BREAK'}</div><div class="yb-medals">${won?'✦'.repeat(medals)+'◇'.repeat(3-medals):icon('spool')}</div><h2>${won?(index===5?'Beautifully tangled.':'Made it. Together.'):'Let’s re-stitch.'}</h2><p>${won?escape(course.level.name):'A fresh spool and another chance.'}</p><div class="yb-result-stats"><div><strong>${time(stats.timeMs)}</strong><span>${best?'Personal best':resumedRun?'Resumed run':sim.cfg.badge!=="none"?'Badge run':'Time'}</span></div><div><strong>${spools}/3</strong><span>Spools this run</span></div><div><strong>${stats.deaths}</strong><span>Re-stitches</span></div></div>
     ${highlights()}
+    ${newRibbons.length?`<button class="yb-secondary new-ribbon" data-ui="album">${newRibbons.join(" · ")} ✓</button>`:""}
     ${won&&index===5?sampler(progress)+"<p>Stitch lifted the last corner. Circuit fastened it with a tiny screw. That night, the whole Circle slept under a sky they’d made together.</p>":""}
     ${won?'<button class="yb-secondary" data-ui="circle">'+(index===0?"Read Pip’s letter":"Visit the Sewing Circle")+' <span>✿</span></button>':""}
     <ul class="yb-goals"><li class="${won?'done':''}">Reach the home loom together <span>${won?'✓':'○'}</span></li><li class="${collection===3?'done':''}">Golden spool collection <span>${collection===3?'✓':collection+'/3'}</span></li><li class="${swift?'done':''}">Original stitch · no re-stitches in ${course.par} seconds <span>${swift?'✓':'○'}</span></li></ul>
@@ -495,16 +574,23 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     <button class="yb-primary" data-ui="${won&&index<5?'next':won?'map':'retry'}">${won&&index<5?'Next course':won?'Return to the patchwork map':'Try again'} <span>→</span></button>${won?'<button class="yb-secondary" data-ui="retry">One more run</button>':''}<button class="yb-text-button" data-ui="title">Title screen</button></section>`;
   }
   function handleEvents(events:SimEvent[]){
-    flourish.step(sim,events);
+    flourish.step(sim,events);ribbons.track(sim,events);
     audio.phrase=director.listen(sim.tick,sim.bodies.stitch.pos.x,events);
     const pack=packById(currentCourse().theme==="night"?'nightmarket':currentCourse().theme==="copper"?'tracework':'stockinette');
     let cue:ReturnType<typeof eventCue>=null;
     for(const e of events){
       journey.record(sim,e);
-      const quip=special==="endless"?"":remember(progress.memory,currentCourse().level.id,e.type==="unraveled"?journey.losses.at(-1)?.x??sim.bodies.stitch.pos.x:sim.bodies.stitch.pos.x,e);
+      const quip=special==="endless"||special==="tapestry"?"":remember(progress.memory,currentCourse().level.id,e.type==="unraveled"?journey.losses.at(-1)?.x??sim.bodies.stitch.pos.x:sim.bodies.stitch.pos.x,e);
       if(quip&&!runCoop)announce("Circuit · "+quip,2.3,e.type==="buddyCaught"?4:2);
-      const next=eventCue(e);if(next&&(!cue||next.priority>cue.priority))cue=next;
+      const next=eventCue(e,e.type==="encounterPhase"||e.type==="encounterHit"?sim.snapshot().encounter:undefined);if(next&&(!cue||next.priority>cue.priority))cue=next;
       audio.play(e,pack);
+      if(e.type==="wonder"){
+        if(e.action==="start")announce(sim.wonders?.course.kind==="drum"?"Ride the lift, then board the drum.":"Jump right. Tug the bow above.",2.4,2);
+        if(e.action==="boost"&&e.name===sim.wonders?.course.secret)announce("Jump back left into "+e.name+".",2.5,3);
+        if(e.action==="mastery"||e.action==="discovery")announce(e.name+" · Ribbon found!",2.2,3);
+      }
+      if(e.type==="trick"&&e.kind==="perfect")announce(runCoop?"Perfect release!":"Circuit · That was a perfect release!",1.6,2);
+      if(e.type==="duo"&&e.move!=="glide")announce(teamMoves[e.move]+"!",1.3,1);
       if(e.type==="stompChain"&&e.count>1)announce(`${e.body==="stitch"?"Stitch":"Circuit"} · ${e.count}-stomp chain! Keep the bounce going.`,2,2);
       if(e.type==="encounterHit")announce(e.hits===3?"Three knots mended. Head to the home loom together!":`${e.hits} / 3 knots mended. Back to the two handles.`,3,3);
       if(e.type==="unraveled")retries++;
@@ -512,7 +598,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       if(e.type==="saved")announce(e.by==="self"?"Caught the thread. Nice save!":"That’s what friends are for. Saved!",2.5);
       if(e.type==="spoolTaken"){announce(`${sim.snapshot().spoolsTaken.length} / 3 golden spools. A little treasure!`,2.5);audio.play({type:'threadRefilled',threads:1},pack);}
       if(e.type==="springBounced")audio.play({type:'jumped',body:e.body},pack);
-      if(e.type==="loomTouched"&&e.checkpoint!==lastCheckpoint){lastCheckpoint=e.checkpoint;if(!special&&!sim.level.looms[e.checkpoint].finish)announce("Checkpoint woven. Pause to retry from here.",2.5);}
+      if(e.type==="loomTouched"&&e.checkpoint!==lastCheckpoint){lastCheckpoint=e.checkpoint;if(!special&&!sim.level.looms[e.checkpoint].finish)announce(index===0&&sim.wonders&&!sim.wonders.powered?"Stop at the striped spindle. Hold Yarn together.":"Checkpoint woven. Pause to retry from here.",2.5);}
       if(e.type==="skyThread"){
         announce("Sky thread found! A little piece of the torn sky.",3,3);
         audio.play({type:"threadRefilled",threads:1},pack);saveSuspend();
@@ -535,10 +621,10 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     renderer.effects(events,sim,progress.preferences.reduced);
   }
   function tickGame(){
-        if(!atHandle(sim,renderer.localSeat)&&input.state.pressed.has("yarn")&&sim.strands.stitch.phase==="idle"&&!autoTarget(sim,renderer.localSeat))announce("No clear ring in reach. Move closer to a brass ring.",1.5,2);
         const human=input.sample(sim,"stitch"),second=runCoop?input.sample(sim,"circuit"):agentInput;
         const events=sim.step({stitch:human,circuit:second});
         log.step(human,second,events,sim.hash(),sim.cfg.aiPartner);
+        if(special==="trial")racer?.step(sim.tick,sim.bodies.stitch.pos.x);
         handleEvents(events);
         if(sim.tick%300===0)saveSuspend();
         if(!resumedRun&&sim.cfg.badge==="none"&&sim.tick%6===0&&trail.length<1801)trail.push([sim.tick,sim.bodies.stitch.pos.x,sim.bodies.stitch.pos.y]);
@@ -549,6 +635,9 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   }
   let manual=false,fraction=0;
   const describe=()=>JSON.stringify({
+    tapestry:special==="tapestry"&&expedition?{...TP.view(expedition),score:expeditionScore}:null,
+    race:special==="trial"?racer?.describe():null,team:sim.team,wonders:sim.wonders,
+    ribbons:{...ribbons,stamps:[...ribbons.stamps]},bosses:progress.bosses,finds:progress.finds,village:progress.village,
     weave:special==="endless"?{...weave,bonusReady,...(sim.outcome&&settled?settled:{score:total(weave,flourish.summary(),sim.snapshot().buttons)}),task:task(weave)}:null,
     tier:progress.preferences.lowPower?30:60,matchId:log.lastId,seat:renderer.localSeat,online:!!room,runKind:special,first,attempts:progress.attempts,circuitScreen:renderer.toClient(bodyCenter(sim.bodies.circuit)),state,course:currentCourse().level.name,index,seed:runSeed,tick:sim.tick,
     coordinates:"world pixels from top left, +x right +y down, 60 Hz",
@@ -615,7 +704,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     if(now>toastUntil)toast.classList.remove("visible");
     if(now>captionUntil)$(".yb-caption").hidden=true;
     gestures.update(sim,state==="playing"&&!runCoop);
-    renderer.draw(sim,currentCourse(),manual?manualDelta:dt,autoTarget(sim,renderer.localSeat),false,progress.preferences.reduced,(special==="trial"||(!special&&progress.preferences.trail))&&!runCoop&&sim.cfg.badge==="none"?progress.courses[currentCourse().level.id]?.trail:undefined);
+    renderer.draw(sim,currentCourse(),manual?manualDelta:dt,autoTarget(sim,renderer.localSeat),false,progress.preferences.reduced,special==="trial"?racer?.trail:(!special&&progress.preferences.trail&&!runCoop&&sim.cfg.badge==="none"?progress.courses[currentCourse().level.id]?.trail:undefined),special==="trial"&&racer?.friend?"Friend":"Best");
     if(lights){
       try{lights.draw(sim,currentCourse().theme,wasPlaying&&!progress.preferences.lowPower&&!progress.preferences.reduced&&progress.preferences.comfort.particles);}
       catch{lights.dispose();lights=undefined;}
@@ -660,6 +749,23 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       if(navigator.clipboard?.writeText)void navigator.clipboard.writeText(link.href).then(()=>el.textContent="Link copied",showURL);
       else showURL();
     }
+    else if(action==="album")openPanel(()=>album(progress));
+    else if(action==="village"){
+      openPanel(()=>"");mountVillage(overlay,progress,save);
+    }
+    else if(action==="bosses")openPanel(()=>guardians(progress));
+    else if(action==="rush"){rush=0;start(-2);}
+    else if(action==="rush-next"&&rush!==null&&index<=-2&&-index-1<BOSSES.length)start(index-1);
+    else if(action?.match(/^guardian-[0-3]$/)){rush=null;start(-2-Number(action.at(-1)));}
+    else if(action==="race-accept"&&raceInvite)start(raceInvite.index,"trial",raceInvite);
+    else if(action==="race-copy")void Race.copy(el);
+    else if(action==="tapestry"||action==="expedition")showTapestry();
+    else if(action?.startsWith("tp-")){
+      refresh();
+      const chosen=TP.choose(progress.tapestry,action,new Date());save();
+      if(chosen){expedition=chosen;start(0,"tapestry");}
+      else showTapestry();
+    }
     else if(action==="wardrobe"){
       state="map";syncState();
       mountWardrobe(overlay,()=>{refresh();return {w:progress.wardrobe,patterns:patterns()};},
@@ -679,7 +785,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     }else if(action==="circle"){
       saveSuspend();state="map";syncState();overlay.innerHTML=circlePage(progress);overlay.scrollTop=0;
     }else if(action==="practice")start(-1);
-    else if(action==="encounter")start(-2);
+    else if(action==="encounter"){rush=null;start(-2);}
     else if(action==="resume-saved")resumeSaved();
     else if(action==="play")start(suspended?.course??Math.min(COURSES.length-1,COURSES.findIndex(c=>!progress.courses[c.level.id])<0?0:COURSES.findIndex(c=>!progress.courses[c.level.id])));
     else if(action==="resume")resume();else if(action==="pause"){if(state==="playing")showPause();else if(state==="pause")resume();}
@@ -693,7 +799,13 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     }
     else if(action==="retry"){
       if(special==="endless")weave=beginWeave(weave.seed);
-      start(index,special);
+      if(special==="tapestry"){
+        const restart=TP.choose(progress.tapestry,"tp-retry",new Date());
+        if(!restart)return showTapestry();
+        expedition=restart;save();
+      }
+      if(rush!==null){rush=0;start(-2);}
+      else start(index,special,racer?.friend);
     }else if(action==="next")start(Math.min(5,index+1));
     else if(action==="map")showMap();else if(action==="map-back"){if(lastState==='pause')showPause();else showTitle();}
     else if(action==="title")showTitle();else if(action==="options"||action==="home-options")showOptions();else if(action==="pause-options-back")showPause();
@@ -745,6 +857,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   const invite=new URLSearchParams(location.search).get("weave");
   const code=new URLSearchParams(location.hash.slice(1)).get("duet");
   if(opts.cabinet){opts.cabinet.ready();start(0);}
+  else if(raceInvite)openPanel(()=>Race.invitePage(raceInvite));
   else if(validSeed(invite))showWeave(invite);
   else if(roomsEnabled()&&code&&/^[A-Z0-9]{6}$/.test(code)){
     history.replaceState(null,"",location.pathname+location.search);

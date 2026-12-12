@@ -6,6 +6,10 @@ import "./map.css";
 import "./wardrobe.css";
 import "./flourish.css";
 import "./finish.css";
+import "./album.css";
+import "./racing.css";
+import "./tapestry.css";
+import "./village.css";
 
 async function launch(root:HTMLElement){
   const assetBase="./stitch-yarnbound/";

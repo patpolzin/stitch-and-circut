@@ -1,3 +1,5 @@
+import * as TP from "./tapestry";
+import {BOSSES} from "../../levels/bosses";
 import {endlessCourse,parseLegSeed} from "../../levels/endless";
 import { COURSES, MENDING_ROOM, PLAYGROUND, ADVENTURE_MOVEMENT, ADVENTURE_SLIDERS } from "../../levels/yarnbound";
 import { StitchSim } from "../../sim/sim";
@@ -10,7 +12,7 @@ interface Header {
   gameId:string; revision:number; seed:string; course:string; coop:boolean;
   settings:{
     checkpoint?:unknown; challenge?:boolean; badge?:BadgeId;
-    runKind?:"endless"|"daily"|"trial"|"remix"|null; modifier?:Modifier;
+    runKind?:"tapestry"|"endless"|"daily"|"trial"|"remix"|null; modifier?:Modifier;
   };
 }
 interface Frame {
@@ -25,13 +27,15 @@ function recreate(header:Header):StitchSim {
   if(typeof seed!=="string"||typeof coop!=="boolean"||!validBadge(settings.badge??"none"))throw Error("Invalid match settings");
   const route=settings.runKind==="endless"?parseLegSeed(seed):null;
   if(settings.runKind==="endless"&&!route)throw Error("Invalid weave seed");
-  const base=route?endlessCourse(route.seed,route.leg):[...COURSES,PLAYGROUND,MENDING_ROOM].find(c=>c.level.id===header.course);
+  const spec=settings.runKind==="tapestry"?TP.fromSeed(seed):null;
+  if(settings.runKind==="tapestry"&&!spec)throw Error("Invalid tapestry code");
+  const base=spec?.course??(route?endlessCourse(route.seed,route.leg):[...COURSES,PLAYGROUND,...BOSSES].find(c=>c.level.id===header.course));
   if(base&&base.level.id!==header.course)throw Error("Wrong leg");
   if(!base)throw Error("Unknown course");
   const kind=settings.runKind;
   const course=kind==="remix"||kind==="daily"?variant(base,seed,kind,kind==="remix"?settings.modifier:undefined):base;
-  const sim=new StitchSim({seed,level:course.level,aiPartner:!coop,startThreads:kind?1:5,singleLife:kind==="endless",
-    movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS},badge:settings.badge??"none",
+  const sim=new StitchSim({seed,level:course.level,aiPartner:!coop,startThreads:kind?1:5,singleLife:kind==="endless"||kind==="tapestry",
+    movement:spec?.movement??ADVENTURE_MOVEMENT,sliders:{...(spec?.sliders??ADVENTURE_SLIDERS)},badge:settings.badge??"none",
     checkpointRetries:!settings.challenge});
   if(settings.checkpoint&&!sim.restoreCheckpoint(settings.checkpoint))throw Error("Invalid resume point");
   return sim;

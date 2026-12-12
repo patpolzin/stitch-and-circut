@@ -1,3 +1,6 @@
+import {drawWonders} from "./wondersArt";
+import {drawTeam} from "./teamArt";
+import {drawMotion} from "./motionArt";
 import {duet} from "../../sim/world/duets";
 import { other, type BodyId } from "../../sim/types";
 import type { StitchSim } from "../../sim/sim";
@@ -41,6 +44,7 @@ function ellipse(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:numbe
 }
 
 export class AdventureRenderer {
+  village?:import("./progress").Progress;
   localSeat:BodyId="stitch";
   comfort=defaultComfort();
   outfit={...PLAIN};
@@ -122,9 +126,9 @@ export class AdventureRenderer {
     }
     if(this.particles.length>this.particleLimit)this.particles.splice(0,this.particles.length-this.particleLimit);
   }
-  draw(sim:StitchSim,course:Course,dt:number,target:Vec2|null,menu:boolean,reduced:boolean,trail?:TracePoint[]){
+  draw(sim:StitchSim,course:Course,dt:number,target:Vec2|null,menu:boolean,reduced:boolean,trail?:TracePoint[],ghostLabel="Best"){
     // Endless numbers count legs. Their entrance identifies the art palette.
-    const scene=course.level.id.startsWith("endless-")?"0"+course.level.id.split("-")[2]:course.number;
+    const scene=/^endless-/.test(course.level.id)?"0"+course.level.id.split("-")[2]:course.number;
     const c=this.ctx,p=landColors[scene]??PALETTES[course.theme];
     c.setTransform(this.dpr,0,0,this.dpr,0,0);
     c.fillStyle=p.sky;c.fillRect(0,0,this.w,this.h);
@@ -245,6 +249,7 @@ export class AdventureRenderer {
     }
     // Tops coincide with physics; rails and suspension cords are decorative.
     for(const platform of s.platforms){
+      if(platform.id==="team-line"||platform.id.startsWith("wonder-"))continue;
       if(platform.x+platform.w<this.worldX||platform.x>this.worldX+worldW)continue;
       c.strokeStyle="#b78a5f88";c.lineWidth=1.5;c.setLineDash([3,3]);c.beginPath();c.moveTo(platform.from.x+platform.w/2,platform.from.y);c.lineTo(platform.to.x+platform.w/2,platform.to.y);c.stroke();c.setLineDash([]);
       if(platform.kind==="suspended")for(const side of [5,platform.w-5]){c.beginPath();c.moveTo(platform.x+side,platform.y);c.lineTo((platform.from.x+platform.to.x)/2+side,Math.min(platform.from.y,platform.to.y)-44);c.strokeStyle="#e7c9a5";c.stroke();}
@@ -288,7 +293,7 @@ export class AdventureRenderer {
     for(const spring of course.level.springs??[]){
       if(visible(spring.x))atlas.draw(c,"spring",spring.x,spring.y);
     }
-    if(course.level.practice)drawResidents(c,left,right,t,reduced);
+    if(course.level.practice)drawResidents(c,left,right,t,reduced,this.village);
     const buttons=new Set(s.buttonsLeft);
     for(const b of sim.level.buttons){if(!buttons.has(b.id)||b.pos.x<this.worldX-20||b.pos.x>this.worldX+worldW+20)continue;
       const by=b.pos.y+Math.sin(t*.07+b.id)*1.45;
@@ -344,7 +349,7 @@ export class AdventureRenderer {
       c.font="bold 6px system-ui";c.textAlign="center";c.fillStyle=course.theme==="night"?"#fff0cd":"#2a3d40";c.fillText(active?"✓":term.circuitId.toUpperCase(),term.pos.x,term.pos.y+1);
     }
     for(const d of course.level.discoveries??[]){
-      const found=s.discoveries.includes(d.id),a=d.area;
+      const found=s.discoveries.includes(d.id)||!!sim.patterns?.reveals(sim,d.clue),a=d.area;
       if(a.x+a.w<this.worldX-30||a.x>this.worldX+worldW+30)continue;
       if(d.kind==="room"){
         // Fabric conceals the pocket, but never the characters or its entrance.
@@ -400,6 +405,9 @@ export class AdventureRenderer {
       ellipse(c,-5,-1,6*flap,5,"#d7b5bc");ellipse(c,5,-1,6*flap,5,"#e2c3b5");ellipse(c,-4,-1,1.5,2,"#8d788a");ellipse(c,4,-1,1.5,2,"#8d788a");ellipse(c,0,0,2,4,"#636d72");c.restore();
       if((m.warning??0)>0){rr(c,m.pos.x-6,m.pos.y-24,12,12,3,"#593e50","#ffe7ba");c.fillStyle="#fff3cd";c.font="bold 9px system-ui";c.textAlign="center";c.fillText("!",m.pos.x,m.pos.y-15);c.fillRect(m.pos.x-7,m.pos.y-9,14*(m.warning??0)/36,1.5);}
     }
+    drawWonders(c,sim,reduced);
+    drawMotion(c,sim,reduced);
+    drawTeam(c,sim,reduced);
     const yarnPoses:Record<"stitch"|"circuit",YarnPose>={stitch:null,circuit:null};
     for(const id of sim.present){
       this.land[id]*=Math.exp(-dt*15);
@@ -429,12 +437,12 @@ export class AdventureRenderer {
     if(ghost){
       c.save();c.globalAlpha=.23;
       drawRobot(c,{...s.bodies.stitch,pos:ghost,life:"alive",crouching:false},t,0,1,null);
-      c.globalAlpha=.65;this.tag(c,"Best",ghost.x+7,ghost.y-26,"#fff1ca");c.restore();
+      c.globalAlpha=.65;this.tag(c,ghostLabel,ghost.x+7,ghost.y-26,"#fff1ca");c.restore();
     }
     for(const id of [friendSeat,seat]){
       const k=s.bodies[id];if(k.life==="ghost")continue;
       const personality=this.personality.pose(id,s,reduced);
-      const gesture=id==="circuit"?this.personality.gesture(s,reduced,course.level.spools??[],!!sim.cfg.aiPartner):null;
+      const gesture=this.personality.together(id,s,reduced)??(id==="circuit"?this.personality.gesture(s,reduced,course.level.spools??[],!!sim.cfg.aiPartner):null);
       drawRobot(c,k,t,this.land[id],1,yarnPoses[id],!reduced&&this.comfort.flashes,personality.mood,personality.idle,gesture,this.outfit);
       const labelY=k.pos.y-(id==="stitch"?30:this.outfit.hat?27:23);
       if(id==="circuit"&&braced){

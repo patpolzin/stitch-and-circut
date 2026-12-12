@@ -44,10 +44,13 @@ export function mapPage(progress:Progress,fromPause:boolean):string {
       }).join("")}
     </div>
     <div class="patch-places">
-      <button data-ui="circle">Sewing Circle <small>Letters & patterns</small></button>
-      <button data-ui="encounter">Mending Room <small>${progress.tanglekeeper?"Mender’s crest ✦":"The Tanglekeeper"}</small></button>
+      <button data-ui="village">Village <small>Homes & garden</small></button>
+      <button data-ui="bosses">Mending Room <small>${progress.bosses.length}/4 · Boss rush</small></button>
+      <button data-ui="album">Ribbon hunt <small>${progress.finds.length}/18 · Secret paths</small></button>
+      <button data-ui="tapestry">Infinite Tapestry <small>Patterns & forks</small></button>
     </div>
     <details><summary>How to explore · Best stomp chain ${progress.bestChain??0}</summary>
+      <button data-ui="circle" class="yb-text-button">Sewing Circle letters</button>
       Finish a course to open the next and keep your spools. Look for loose pink and blue threads to find hidden rooms and ribbon exits. The Mending Room keeps your adventure checkpoint and gives you unlimited retries.
     </details>
   </section>`;

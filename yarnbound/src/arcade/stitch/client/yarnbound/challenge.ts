@@ -1,3 +1,4 @@
+import * as Race from "./racing";
 import {landscape} from "./patches";
 import {COURSES} from "../../levels/yarnbound";
 import {daily,MODIFIERS} from "./runs";
@@ -35,5 +36,6 @@ export function challengePage(p:Progress,date:Date){
       return `<div class="run-pair"><button class="yb-secondary" data-ui="trial" data-index="${i}">${c.level.name} <span>${r?.trailTime?seconds(r.trailTime):"Trial"}</span></button>
       ${r?`<button class="yb-text-button" data-ui="remix" data-index="${i}">Remix ${c.number}${best?" · "+seconds(best):""}</button>`:""}</div>`;
     }).join("")}
+    ${Race.library(p)}
     <button data-ui="map" class="yb-text-button">Back to map</button></section>`;
 }

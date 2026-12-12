@@ -20,8 +20,11 @@ export function homePage(next:string, resume:string, rooms:boolean, coop:boolean
     <div class="yb-hero"><canvas width="1000" height="720" aria-hidden="true"></canvas></div>
     <div class="yb-starts">
       <button class="yb-start" data-ui="${resume?"resume-saved":"play"}">${symbol("play")}<span>${resume?"Resume adventure":next?"Continue adventure":"Play adventure"}${resume||next||coop?`<small>${[resume||next,coop?"Local duo":""].filter(Boolean).join(" · ")}</small>`:""}</span></button>
-      <button class="yb-start yb-infinite" data-ui="endless">${symbol("endless")}Endless Weave</button>
-      <nav>${tool("map","Map")}${tool("circle","Village")}${tool("wardrobe","Wardrobe")}${rooms?tool("rooms","Pair phones","pair"):""}</nav>
+      <div class="pair-modes">
+        <button class="yb-start yb-infinite" data-ui="tapestry">${symbol("endless")}<span>Infinite<br>Tapestry</span></button>
+        <button class="yb-start yb-infinite" data-ui="endless"><span>Endless Weave<small>Classic</small></span></button>
+      </div>
+      <nav>${tool("map","Map")}${tool("circle","Circle")}${tool("wardrobe","Wardrobe")}${rooms?tool("rooms","Pair phones","pair"):""}</nav>
       ${resume?'<button class="yb-fresh" data-ui="play">Start course over</button>':""}
     </div>
   </section>`;
