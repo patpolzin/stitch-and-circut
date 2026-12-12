@@ -1,0 +1,108 @@
+/* The illustration and activity sheet move side by side in landscape. */
+.yb-root .sc-village {
+  width:min(482px,100%);padding:13px 15px 17px;
+  color:var(--teal);font:750 14px/1.32 Nunito,sans-serif;
+}
+.sc-village .patch-head {margin:0 2px 7px}
+.sc-split {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sc-split>div {min-width:0}
+.sc-scene {
+  position:relative;isolation:isolate;overflow:hidden;border-radius:17px 17px 0 0;
+  outline:1px solid #5639403b;outline-offset:-1px;aspect-ratio:360/208;
+}
+.yb-root .sc-view,.yb-root .sc-scene canvas {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.yb-root .sc-scene button {
+  position:absolute;min-height:44px;min-width:44px;display:block;border-radius:15%;
+  background:transparent;padding:0;
+}
+.yb-root .sc-scene button:focus-visible {outline:3px solid #982445;outline-offset:-3px}
+.sc-stitch {left:9%;bottom:5%;width:17%;height:33%}
+.sc-buddy {right:9%;bottom:5%;width:17%;height:31%}
+.sc-pots {
+  display:flex;position:absolute;left:50%;transform:translateX(-50%);
+  width:max(37.5%,132px);height:25%;min-height:44px;bottom:3%;
+}
+.yb-root .sc-pots button {position:relative;flex:1}
+.sc-cottage {left:34%;top:24%;width:32%;height:42%}
+.sc-bubble {
+  display:block;border-radius:0 0 16px 16px;background:#234e4b;color:#fffae5;text-align:left;
+  padding:9px 14px;font-weight:750;line-height:1.32;min-height:calc(2.64em + 18px);
+}
+.sc-bubble b {color:#a6e5fa;font-weight:1000;margin-right:5px}
+.sc-content nav {display:flex;background:#eddcb8;border-radius:15px;padding:3px;gap:2px}
+.yb-root .sc-content button {
+  min-height:44px;min-width:44px;background:#fffaf0;border:1.5px solid #e7d3ae;
+  padding:4px 5px;border-radius:13px;box-shadow:0 2px #d7bc8c;
+  font-size:14px;font-weight:950;line-height:1.2;overflow-wrap:anywhere;
+}
+.yb-root .sc-content nav button {
+  flex:1 1 25%;font-size:clamp(12px,3.5vw,15px);
+  border:none;box-shadow:none;background:none;padding:3px 1px;
+}
+.yb-root .sc-content nav button[aria-pressed=true] {background:var(--teal);color:#fff3d8;box-shadow:0 2px #112f29}
+.sc-panel {margin-top:11px}
+.sc-panel p {font-size:1em;margin:12px 0 8px;text-wrap:pretty}
+.sc-panel small {font-size:.88em;font-weight:800}
+.sc-panel>small,.sc-panel>b {display:block;margin-top:11px}
+.yb-root .sc-panel h3 {font:800 1.45em/1.05 var(--display);margin:0;text-align:left}
+.yb-root .sc-panel h4 {font:800 1.5em/1.1 var(--display);margin:15px auto 0}
+.sc-stats {display:flex;justify-content:space-between;align-items:center;gap:4px;margin:14px 0 8px}
+.sc-stats>b {color:var(--wine);font-size:.93em;font-weight:950}
+.sc-choices,.sc-houses,.sc-bouquet,.sc-crests {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.yb-root .sc-choices button {background:#ffe6c1;border-color:#eac48a;padding:5px 4px}
+.sc-choices b {display:flex;justify-content:center;align-items:center;gap:5px}
+.sc-choices i {width:12px;height:12px;display:inline-block;border-radius:50%;background:var(--swatch);border:1px solid #80594070}
+.sc-choices small,.sc-houses small {display:block;margin:1px}
+.sc-choices small {color:#914644}
+.yb-root .sc-houses button {display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 1px;font-size:clamp(12px,3.25vw,14px)}
+.yb-root .sc-houses .patch-friend {width:35px;height:35px}
+.yb-root .sc-houses button:enabled,.yb-root .sc-panel .sc-action {
+  background:var(--wine);color:#fff8eb;border-color:#8d3549;box-shadow:0 3px #592737;
+  outline:1px dashed #ffcabc9c;outline-offset:-4px;
+}
+.yb-root .sc-houses button small {margin-top:auto}
+.yb-root .sc-bouquet .sc-mended,.yb-root .sc-houses .sc-mended {background:#cfe5ca;border-color:#94c3a8;box-shadow:0 2px #93b696}
+.yb-root .sc-panel .sc-action {display:block;width:100%;margin-top:11px;font-size:16px;background:var(--teal);border-color:#294e40;box-shadow:0 3px #183f3b}
+.yb-root .sc-panel button:focus-visible {outline:3px solid #ce6747;outline-offset:1px}
+.sc-bouquet>div {display:grid;gap:6px}
+.sc-bouquet b {display:flex;align-items:center;justify-content:center;gap:4px}
+.yb-root .sc-bouquet svg {width:29px;height:29px}
+.sc-visitors {display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.yb-root .sc-visitors button {position:relative;padding:2px}
+.yb-root .sc-visitors button[aria-pressed=true] {background:var(--teal);border-color:#124741;box-shadow:0 2px #133933}
+.yb-root .sc-visitors svg {width:clamp(37px,11vw,49px);height:auto}
+.sc-visitors span {position:absolute;right:-2px;bottom:-2px;background:#923749;color:white;border-radius:50%;width:18px;height:18px;line-height:18px}
+.sc-away svg {filter:grayscale(100%);opacity:.58}
+.sc-away span {background:#3f5953}
+.sc-crests {grid-template-columns:repeat(4,minmax(0,1fr))}
+.yb-root .sc-crests button {display:flex;align-items:center;flex-direction:column;gap:3px;font-size:13px}
+.yb-root .sc-crests svg {width:42px;height:42px}
+.yb-root.large-text .sc-village {font-size:17px}
+.yb-root.large-text .sc-content nav {flex-wrap:wrap}
+.yb-root.large-text .sc-content nav button {flex-basis:46%}
+.yb-root.large-text .sc-crests {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:360px){
+  .yb-root .sc-village {padding-inline:11px;font-size:13px}
+  .yb-root .sc-village .patch-head h2 {font-size:20px}
+  .yb-root .sc-houses button {font-size:11.5px}
+  .sc-visitors {gap:4px}
+}
+@media(min-width:700px){
+  .yb-root .sc-village {width:min(950px,100%);max-width:950px;padding:16px 21px 20px}
+  .sc-split {grid-template-columns:minmax(0,1.2fr) minmax(318px,1fr);align-items:center;gap:17px}
+  .sc-village .patch-head {margin-bottom:12px}
+}
+@media(min-width:700px) and (max-height:480px){
+  .yb-root .sc-village {padding:9px 16px 13px}
+  .sc-village .patch-head {margin:0 4px}
+  .sc-split {grid-template-columns:minmax(276px,1fr) minmax(330px,1.18fr);align-items:start;gap:12px}
+  .sc-stats {margin:9px 0}
+  .sc-panel p {margin:9px 0 5px;font-size:.93em}
+  .yb-root .sc-houses .patch-friend {width:27px;height:27px}
+}
+@keyframes sc-shine {from{opacity:.5;transform:translateY(-2px)}to{opacity:1;transform:translateY(6px)}}
+@keyframes sc-hop {50%{transform:translateY(-5%)}}
+@media(prefers-reduced-motion:no-preference){
+  .yb-root:not(.calmer-effects) .sc-mote {animation:sc-shine 3.6s ease-in-out infinite alternate}
+  .yb-root:not(.calmer-effects) .sc-cheer {animation:sc-hop .36s ease-in-out}
+}

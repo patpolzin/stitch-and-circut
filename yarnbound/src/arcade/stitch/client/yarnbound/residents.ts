@@ -1,3 +1,7 @@
+import type {Progress} from "./progress";
+import {BOSSES,BOSS_STORIES} from "../../levels/bosses";
+import {visitorColumns} from "./village";
+
 /** The Circle is a safe backdrop. Its residents have no collision body. */
 type Canvas = CanvasRenderingContext2D;
 const ink = "#483744", cream = "#fff1c6";
@@ -97,14 +101,92 @@ const residents = [
   {name:"Luma",col:71,draw:luma},
 ] as const;
 
-export function drawResidents(c:Canvas,left:number,right:number,tick:number,reduced:boolean) {
-  for(const {name,col,draw} of residents){
+function visitor(c:Canvas,i:number,beat:number,blink:boolean){
+  const colors=["#569757","#7667b3","#884565","#aa5b33","#9d678d","#357879"];
+  const coat=colors[i-3];
+  c.save();
+  c.translate(0,(i===7?beat*2-2:beat*.7));
+  if(i===7){
+    for(const side of [-1,1]){
+      oval(c,side*(11+beat*2),-17,6,10,"#ffdc81",true);
+      oval(c,side*(11+beat*2),-15,3,5,"#ffefbe");
+    }
+  }
+  oval(c,0,-11,10,10,coat,true);
+  for(const side of [-1,1]){
+    oval(c,side*5,-2,4,2,"#85583b",true);
+    oval(c,side*10,-12+side*beat*1.6,3,3,"#ffd797",true);
+  }
+  oval(c,0,-9,2,2,"#ffcc61");
+  oval(c,0,-22,11,10,i===7?"#fff1ad":"#ffda9c",true);
+  face(c,-21,blink);
+  switch(i){
+    case 3:
+      c.beginPath();c.moveTo(-12,-27);c.quadraticCurveTo(-6,-40,11,-36);c.quadraticCurveTo(8,-26,-12,-27);
+      c.fillStyle=coat;c.fill();c.lineWidth=1;c.strokeStyle=ink;c.stroke();
+      seam(c,"#dceb92",.8,-10,-27,5,-34);break;
+    case 4:
+      c.fillStyle=coat;c.beginPath();c.moveTo(-11,-27);c.lineTo(0,-40);c.lineTo(11,-27);c.fill();
+      oval(c,0,-32,2,2,"#ffffcb");break;
+    case 5:
+      for(let j=-2;j<=2;j++){
+        const x=j*4.5,y=-30+(j%2)*2;
+        oval(c,x,y,4,4,coat,true);oval(c,x-.6,y-.8,1.6,1.5,"#f09bc8");
+      }
+      break;
+    case 6:
+      c.fillStyle="#e2a742";c.fillRect(-6,-37,12,9);
+      for(let y=-36;y<-28;y+=2)seam(c,"#ae613a",.8,-6,y,6,y);
+      for(const y of [-37,-28])seam(c,ink,2.6,-9,y,9,y);
+      break;
+    case 7:
+      for(const side of [-1,1]){
+        seam(c,ink,1,side*4,-31,side*6,-37,side*10,-38);
+        oval(c,side*10,-38,2,2,"#fdca5e");
+      }
+      break;
+    case 8:
+      c.fillStyle=coat;c.beginPath();c.roundRect(-8,-38,16,11,2);c.fill();
+      for(let x=-6;x<8;x+=3)oval(c,x,-31,.8,.8,cream);break;
+  }
+  c.restore();
+}
+
+function cottage(c:Canvas,col:number,paint:string){
+  c.save();c.globalAlpha=.78;c.translate((col+.5)*16,320);
+  c.fillStyle="#efd7a6";c.beginPath();c.roundRect(-26,-39,52,39,4);c.fill();
+  c.fillStyle=paint;c.beginPath();c.moveTo(-31,-36);c.quadraticCurveTo(0,-75,31,-36);
+  c.quadraticCurveTo(0,-27,-31,-36);c.fill();
+  c.setLineDash([2,2]);seam(c,cream,1,-27,-36,27,-36);c.setLineDash([]);
+  c.fillStyle="#9b553c";c.beginPath();c.roundRect(-7,-22,14,22,6);c.fill();
+  for(const side of [-1,1]){
+    const x=17*side;
+    oval(c,x,-21,6,6,"#976042");oval(c,x,-21,5,5,"#ffdc61");
+    seam(c,"#975732",1,x-5,-21,x+5,-21);
+    seam(c,"#975732",1,x,-26,x,-16);
+  }
+  c.restore();
+}
+
+export function drawResidents(c:Canvas,left:number,right:number,tick:number,reduced:boolean,p?:Progress) {
+  if(p){
+    for(const i of p.village.homes){
+      const x=[7,37,69][i];if(x>=left-3&&x<=right+3)cottage(c,x,["#c54e65","#267c5e","#6e568a"][i]);
+    }
+  }
+  for(let i=0;i<visitorColumns.length;i++){
+    const col=visitorColumns[i];
     if(col<left-2||col>right+2)continue;
+    if(i>=3&&(!p||(i===3&&p.village.seasons.length===0)||
+      (i===4&&p.weave.patches.length<3&&!p.finds.some(k=>k.startsWith("mastery-")))||
+      (i>=5&&!(i===5&&p.tanglekeeper)&&!p.bosses.includes(BOSSES[i-5].level.id))))continue;
+    const name=i<3?residents[i].name:i===3?"Fern":i===4?"Wisp":BOSS_STORIES[i-5].name.replace(/^The /,"");
     c.save();c.translate(col*16+8,320);c.lineCap="round";c.lineJoin="round";
     oval(c,0,0,14,2,"#35253950");
-    if(draw!==luma)for(const side of [-1,1])oval(c,side*5,-2.4,4,2.6,"#985b45",true);
-    const beat=reduced?0:Math.sin(tick*.052+col);
-    draw(c,beat,!reduced&&(tick+col*3)%193<6);
+    if(i<2)for(const side of [-1,1])oval(c,side*5,-2.4,4,2.6,"#985b45",true);
+    const beat=reduced?0:Math.sin(tick*.052+col),blink=!reduced&&(tick+col*3)%193<6;
+    if(i<3)residents[i].draw(c,beat,blink);
+    else visitor(c,i,beat,blink);
     c.restore();
     c.save();c.translate(col*16+8,260);
     c.font="bold 8px system-ui";c.textAlign="center";

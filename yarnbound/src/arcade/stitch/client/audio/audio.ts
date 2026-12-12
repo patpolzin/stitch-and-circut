@@ -246,6 +246,18 @@ export class StitchAudio {
         case "encounterHit":
           this.squash(); this.clink(pack,1+ev.hits*.2);
           break;
+        case "trick":
+          if(ev.kind!=="carry")this.ping(semitone(pack.audio.chirpBaseHz,ev.kind==="perfect"?14:7),.075,"triangle");
+          break;
+        case "duo":
+          this.ping(semitone(pack.audio.chirpBaseHz,ev.move==="glide"?5:12),.09,"sine",ev.move==="glide"?.08:.008);
+          break;
+        case "wonder": {
+          const prize=ev.action==="discovery"||ev.action==="mastery";
+          this.ping(semitone(pack.audio.chirpBaseHz,prize?12:5),.09);
+          this.ping(semitone(pack.audio.chirpBaseHz,prize?19:9),.10,"sine",.09);
+          break;
+        }
         case "stompChain":
           if(ev.count>1)this.ping(semitone(pack.audio.chirpBaseHz,PENTA[(ev.count-2)%PENTA.length]+12),.14);
           break;

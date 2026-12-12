@@ -1,0 +1,28 @@
+.yb-root .guardians{width:min(100%,446px);padding:24px;max-width:100%}
+.yb-root .guardians p{font-size:14px}
+.yb-root .guardian-card{width:100%;background:#ecedd7;color:var(--ink);display:flex;align-items:center;border-radius:17px;border:1px solid #b4c3a4;box-shadow:0 2px 0 #a7b692;gap:10px;padding:6px 12px;font:800 20px/1.16 var(--display);margin:10px 0}
+.yb-root .guardian-card:nth-of-type(2n){background:#ffebcd;border-color:#dac49c;box-shadow:0 2px 0 #c4a57e}
+.yb-root .guardian-card span{flex:1;text-align:left;min-width:0}
+.yb-root .guardian-card small{font:800 13px/1.3 Nunito;display:block;color:#6d4a39}
+.yb-root .guardian-card svg{width:clamp(56px,16vw,80px);flex:none}
+.yb-root .guardian-card:hover{border-color:#c35848}
+.yb-root .guardian-card:disabled{opacity:.62}
+.yb-root .guardian-medal svg{width:145px;height:auto;background:#f7d588;border-radius:30%;outline:2px dashed #b67242;outline-offset:3px;margin-top:22px}
+.yb-root .guardians summary{font:900 15px Nunito;color:#883c41;cursor:pointer;padding:8px}
+.yb-root .patch-places{grid-template-columns:1fr 1fr;flex-wrap:wrap}
+.yb-root .patch-places button{flex:1 1 42%}
+.yb-root .patch-places button:nth-child(3){background:#925429}
+.yb-root .patch-places button:nth-child(4){background:#3d527b}
+.yb-root .pair-modes{display:flex;gap:8px;width:100%}
+.yb-root .pair-modes .yb-start{font-size:clamp(15px,2.5vh,21px);padding:.45em;line-height:.95;gap:6px}
+.yb-root .pair-modes .yb-start svg{flex:none}
+.yb-root .pair-modes .yb-start:last-child{background:#51467a;border-color:#352e55;box-shadow:0 5px 0 #342942}
+.yb-root .yb-starts .yb-infinite small{display:block;font-size:11px;color:#fff2c1}
+.yb-root .yb-panel .new-ribbon{display:block;background:#ffe6ac;color:#773d33;font-size:14px;border-radius:11px;margin:8px 0;padding:7px 8px}
+.yb-root .yb-panel .field-kit{display:grid;gap:7px;font-size:14px;text-align:left;padding:8px}
+.yb-root .field-kit b{color:#91443c}
+.yb-root .yb-panel .field-kit p{margin:0}
+.yb-root .yb-panel .field-kit summary{min-height:34px;font-weight:950;color:var(--ink)}
+.yb-root .yb-panel .field-kit[open]{border:1px dashed #af8f64;border-radius:12px}
+@media(max-width:365px),(max-height:470px){.yb-root .pair-modes .yb-start{font-size:15px}}
+@media(prefers-reduced-motion:no-preference){.yb-root:not(.calmer-effects) .guardian-card:active{transform:translateY(2px)}}

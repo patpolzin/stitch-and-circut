@@ -45,7 +45,10 @@ export function circlePage(p:Progress){
       <h2>Sewing Circle</h2>
       <button data-ui="map">Map →</button>
     </header>
-    <button class="patch-visit" data-ui="practice">Visit the village →</button>
+    <div class="patch-places">
+      <button data-ui="village">Our village<small>Homes, garden &amp; friends</small></button>
+      <button data-ui="practice">Playground<small>Practice together</small></button>
+    </div>
     <h3>Letters from home</h3>
     <div class="patch-letters">
       ${neighbors(p).map((n,i)=>`<article>

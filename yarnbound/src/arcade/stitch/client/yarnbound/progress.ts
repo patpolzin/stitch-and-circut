@@ -1,3 +1,6 @@
+import {BOSSES} from "../../levels/bosses";
+import {readVillage,mergeVillage,type Village} from "./villageState";
+import * as TP from "./tapestry";
 import {readBook,mergeBook,type WeaveBook} from "./weave";
 import {parseWardrobe,type Wardrobe} from "./wardrobe";
 import {readAttempts,type Attempts} from "./challenge";
@@ -20,15 +23,26 @@ export type Preferences = {
   lowPower:boolean; waitAtStart:boolean; toggleYarn:boolean; largeText:boolean; leftHanded:boolean; togglePull:boolean; trail:boolean; timer:boolean;
   comfort:Comfort; badge:BadgeId;
 };
-export type Progress = {weave:WeaveBook;wardrobe:Wardrobe;attempts:Attempts;memory:Memories;courses:Record<string,RecordRun>;preferences:Preferences; tanglekeeper?:boolean; bestChain?:number};
+export type Progress = {
+  village:Village;bosses:string[];finds:string[];rushBest?:number;tapestry:TP.Book;
+  weave:WeaveBook;wardrobe:Wardrobe;attempts:Attempts;memory:Memories;courses:Record<string,RecordRun>;preferences:Preferences; tanglekeeper?:boolean; bestChain?:number};
 
 export function parseProgress(raw:string|null):Progress {
-  const result:Progress={weave:readBook(null),wardrobe:parseWardrobe(null),attempts:{},memory:readMemories(),courses:{},preferences:{sound:true,reduced:false,coop:false,challenge:false,
+  const result:Progress={
+    village:readVillage(null),bosses:[],finds:[],tapestry:TP.readBook(null),
+    weave:readBook(null),wardrobe:parseWardrobe(null),attempts:{},memory:readMemories(),courses:{},preferences:{sound:true,reduced:false,coop:false,challenge:false,
     lowPower:false,waitAtStart:false,toggleYarn:false,largeText:false,leftHanded:false,togglePull:false,trail:false,timer:true,badge:"none",comfort:defaultComfort()}};
   try {
     const d=JSON.parse(raw??"null");if(!d||typeof d!=="object")return result;
     result.wardrobe=parseWardrobe(d.wardrobe);result.attempts=readAttempts(d.attempts);
     result.weave=readBook(d.weave);
+    result.village=readVillage(d.village);
+    result.tapestry=TP.readBook(d.tapestry);
+    result.bosses=BOSSES.filter((b,i)=>i===0&&d.tanglekeeper===true||
+      Array.isArray(d.bosses)&&d.bosses.includes(b.level.id)).map(b=>b.level.id);
+    if(Array.isArray(d.finds))result.finds=[...new Set<string>(d.finds.filter((v:unknown)=>
+      typeof v==="string"&&/^(mastery|discovery|perfect)-[1-6]$/.test(v)))];
+    if(Number.isSafeInteger(d.rushBest)&&d.rushBest>0)result.rushBest=d.rushBest;
     result.memory=readMemories(d.memory);
     result.tanglekeeper=d.tanglekeeper===true;
     result.bestChain=Number.isInteger(d.bestChain)?Math.max(0,Math.min(9,d.bestChain)):0;
@@ -84,6 +98,11 @@ export function trailAt(trail:TracePoint[]|undefined,tick:number):{x:number;y:nu
  * Never replace the preferences object held by the touch editor. */
 export function reconcile(p:Progress,newer:Progress,previous:Progress){
   mergeBook(p.weave,newer.weave,previous.weave);
+  TP.mergeBook(p.tapestry,newer.tapestry,previous.tapestry);
+  mergeVillage(p.village,newer.village,previous.village);
+  p.bosses=[...new Set([...p.bosses,...newer.bosses])];
+  p.finds=[...new Set([...p.finds,...newer.finds])];
+  if(newer.rushBest)p.rushBest=Math.min(newer.rushBest,p.rushBest??Infinity);
   p.tanglekeeper ||= newer.tanglekeeper;
   p.bestChain=Math.max(p.bestChain??0,newer.bestChain??0);
   for(const [key,n] of Object.entries(newer.attempts)){
