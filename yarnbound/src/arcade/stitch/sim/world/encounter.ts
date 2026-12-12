@@ -3,10 +3,11 @@ import { overlaps, dist } from "../core/math";
 import { bodyCenter, type KnitBitState } from "../actor/knitbit";
 import type { BodyId } from "../types";
 import type { InputState } from "../input";
+import type { YarnStrand } from "../yarn/strand";
 import type { SimEvent } from "../core/events";
 
 export interface EncounterDef {
-  id: "tanglekeeper";
+  id: "tanglekeeper" | "bobbin-baron" | "lantern-moth" | "unraveller";
   pos: Vec2;
   pads: [Vec2, Vec2];
   /** The warning and active ribbon share exactly this collision area. */
@@ -23,9 +24,11 @@ export interface EncounterState extends EncounterDef {
 }
 export const TUG_TICKS = 42;
 export function makeEncounter(def: EncounterDef, hits = 0): EncounterState {
+  // Retry from the authored ribbon even if the last warning targeted just a half.
+  const ribbon = "ribbon" in def ? (def as EncounterState).ribbon : def.sweep;
   return { ...def, pos: { ...def.pos }, pads: def.pads.map(p => ({ ...p })) as [Vec2, Vec2],
-    ribbon: Object.freeze({ ...def.sweep }), beat: 0, misses: 0,
-    sweep: { ...def.sweep }, hits, phase: hits === 3 ? "mended" : "sleeping", timer: 0,
+    ribbon: Object.freeze({ ...ribbon }), beat: 0, misses: 0,
+    sweep: { ...ribbon }, hits, phase: hits === 3 ? "mended" : "sleeping", timer: 0,
     charge: 0, occupants: [null, null], tugging: false };
 }
 export function padOccupants(e: EncounterDef, bodies: Record<BodyId, KnitBitState>, present: BodyId[]): [BodyId | null, BodyId | null] {
@@ -55,7 +58,12 @@ export function ribbonName(e: EncounterState): string {
 
 /** Deterministic encounter; players and Circuit have the same pad/PULL/stomp rules. */
 export function stepEncounter(e: EncounterState, bodies: Record<BodyId, KnitBitState>,
-  present: BodyId[], inputs: Record<BodyId, InputState>, events: SimEvent[]): void {
+  present: BodyId[], inputs: Record<BodyId, InputState>, events: SimEvent[],
+  strands?: Record<BodyId, YarnStrand>): void {
+  if (e.id !== "tanglekeeper") {
+    stepGuardian(e, bodies, present, inputs, events, strands);
+    return;
+  }
   e.occupants = padOccupants(e, bodies, present);
   e.tugging = duetReady(e.occupants) && present.some(id => inputs[id].pullHeld);
   if (e.phase === "mended") return;
@@ -103,5 +111,117 @@ export function stepEncounter(e: EncounterState, bodies: Record<BodyId, KnitBitS
     if (e.phase === "rest" || e.phase === "open") e.misses = Math.min(3, e.misses + 1);
     e.charge = 0;
     warn(0);
+  }
+}
+
+/** Shared by the illustrated gauge, the floor stitches and the simulation.
+ * All motion is a function of the replayed phase clock, never wall time. */
+export function notch(e: EncounterState) {
+  const center = [11, 31, 21][e.hits] ?? 21;
+  const width = [9, 8, 7][e.hits] + Math.min(e.misses, 3);
+  return {center, width, ready: Math.abs(e.charge - center) <= width};
+}
+
+export function lantern(e: EncounterState): Vec2 {
+  // A triangular path keeps the actual pickup point and the light coincident
+  // on every engine. Its height requires a proper leap off the ground.
+  const period = [168, 144, 120][e.hits] ?? 168;
+  const t = (e.timer % period) / period;
+  const wave = 1 - 4 * Math.abs(.5 - t);
+  return {x: e.pos.x + wave * (23 + 5 * e.hits), y: e.pos.y - 54 - 14 * (1 - Math.abs(wave))};
+}
+
+export function tears(e: EncounterState): readonly number[] {
+  return [[0],[30,-30],[-38,38,0]][e.hits] ?? [];
+}
+
+/** New guardians share a safe two-person tension lesson. What the players do
+ * with the stored energy is specific to each guardian. Beat is the count of
+ * finished stitches, charge is the wheel pointer or the current stitch. */
+function stepGuardian(e: EncounterState, bodies: Record<BodyId, KnitBitState>,
+  present: BodyId[], inputs: Record<BodyId, InputState>, events: SimEvent[],
+  strands?: Record<BodyId, YarnStrand>): void {
+  const wasPulling = e.tugging;
+  e.occupants = padOccupants(e, bodies, present);
+  const together = duetReady(e.occupants);
+  e.tugging = together && present.some(id => inputs[id].pullHeld);
+  if (e.phase === "mended") return;
+  const change = (phase: EncounterPhase, timer: number) => {
+    e.phase = phase; e.timer = timer;
+    events.push({type:"encounterPhase", phase, at:{...e.pos}});
+  };
+  const warn = () => {
+    e.sweep = e.hits===0 ? {...e.ribbon} : e.hits===1 ?
+      {...e.ribbon, y:e.ribbon.y-38} : {...e.ribbon, w:e.ribbon.w*.6, x:e.ribbon.x+(e.misses%2)*e.ribbon.w*.4};
+    e.beat = e.charge = 0;
+    change("warning", 180 - e.hits*18 + e.misses*24);
+  };
+  const mend = (id: BodyId, at: Vec2) => {
+    e.hits++;
+    events.push({type:"encounterHit", body:id, hits:e.hits, at:{...at}});
+    e.beat = e.charge = e.misses = 0;
+    e.tugging = false;
+    change(e.hits===3 ? "mended" : "mending", 100);
+  };
+  if (e.phase === "sleeping") {
+    if (!present.some(id => bodies[id].life==="alive" && dist(bodyCenter(bodies[id]),e.pos)<145)) return;
+    warn();
+  }
+  if (e.phase === "warning" || e.phase === "rest") {
+    e.charge = Math.max(0, e.charge + (e.tugging ? 1 : -2));
+    if (e.charge >= TUG_TICKS) {
+      e.charge = 0;
+      change("open", 540 + e.misses * 90);
+      return;
+    }
+  } else if (e.phase === "open") {
+    if (e.id === "bobbin-baron") {
+      // Turning the flywheel drives the guide back and forth. Use the
+      // displayed position on release, even at an edge of the notch.
+      if (e.tugging) {
+        e.beat=inputs.stitch.pullHeld ? 0 : 1;
+        const cycle = 4 * TUG_TICKS;
+        const t = (540 + 90 * e.misses - e.timer) % cycle;
+        e.charge = Math.round(TUG_TICKS - Math.abs(t / 2 - TUG_TICKS));
+      } else if (together && wasPulling && inputs[e.beat===0?"stitch":"circuit"].teamReleased && notch(e).ready &&
+        present.every(id => !inputs[id].axisX && !inputs[id].jumpPressed)) {
+        mend(e.beat===0 ? "stitch" : "circuit", e.pos);
+        return;
+      }
+    } else if (e.id === "lantern-moth") {
+      const light = lantern(e);
+      for (const id of present) {
+        const k = bodies[id];
+        if (k.life==="alive" && !k.grounded && dist(bodyCenter(k),light) <= 20) {
+          mend(id, light);
+          return;
+        }
+      }
+    } else {
+      // One partner keeps a handle pinned. The other must cast a real line
+      // and trace the highlighted holes. A dropped cast retains sewn holes.
+      const holes = tears(e), at = {x:e.pos.x + holes[e.beat], y:e.pos.y-9};
+      const tailor = present.find(id => {
+        const s = strands?.[id], k = bodies[id];
+        return k.life==="alive" && e.occupants.some(other=>other && other!==id) &&
+          s?.phase==="latched" && s.attach.kind==="pin" && dist(bodyCenter(k),at)<16;
+      });
+      e.charge = tailor ? Math.min(TUG_TICKS, e.charge+7) : 0;
+      if (tailor && e.charge===TUG_TICKS) {
+        e.charge=0;
+        if (++e.beat===holes.length) {
+          mend(tailor,at);
+          return;
+        }
+        events.push({type:"ping",body:tailor,at});
+      }
+    }
+  }
+  if (--e.timer > 0) return;
+  if (e.phase==="warning") change("sweep",23);
+  else if (e.phase==="sweep") change("rest",130);
+  else {
+    if (e.phase==="rest" || e.phase==="open") e.misses=Math.min(3,e.misses+1);
+    warn();
   }
 }

@@ -7,6 +7,9 @@ import type { EncounterPhase } from "../world/encounter";
  * renderer, audio, HUD and tests all listen; none of them reach in.
  */
 export type SimEvent =
+  | {type:"duo";body:BodyId;move:"sling"|"toss"|"glide"|"relay"|"bounce"|"bridge";at:Vec2}
+  | {type:"trick";body:BodyId;kind:"perfect"|"bank"|"rocket"|"scramble"|"carry";at:Vec2}
+  | {type:"wonder";body:BodyId;action:"start"|"boost"|"mastery"|"discovery";name:string;at:Vec2}
   | {type:"skyThread";body:BodyId;at:Vec2}
   | { type: "encounterPhase"; phase: EncounterPhase; at: Vec2 }
   | { type: "encounterHit"; body: BodyId; hits: number; at: Vec2 }
