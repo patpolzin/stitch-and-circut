@@ -3,7 +3,7 @@ import type { Vec2 } from "../../sim/core/math";
 
 type Ink = string | CanvasGradient;
 type Canvas = CanvasRenderingContext2D;
-export type YarnPose = { target: Vec2; tension: number } | null;
+export type YarnPose = { target: Vec2; tension: number; suspended?: boolean } | null;
 export type PartnerPose = {kind:"point";angle:number;strength:number}|{kind:"spring";age:number}|null;
 export type RobotMood = "neutral" | "happy" | "focused" | "worried" | "curious";
 
@@ -40,6 +40,19 @@ function hat(c:Canvas,p:Palette,style:string) {
 }
 
 function scarf(c:Canvas,p:Palette,pattern:string) {
+  if(pattern==="quilt"){
+    const patches=["#da5170","#ffcd5d","#32a18a","#6557a5"];
+    round(c,-8,-19,16,4.8,1.2,"#ffedc3","#623646");
+    round(c,-7,-16,4.3,9.1,.7,"#ffedc3","#623646");
+    for(let i=0;i<8;i++){
+      c.fillStyle=patches[i%4];
+      c.fillRect(i*1.9-7.6,-18.7,1.8,3.9);
+      c.fillStyle=patches[(i+1)%4];
+      c.fillRect(-6.7+i%2*1.9,-15.4+Math.floor(i/2)*2,1.8,1.9);
+    }
+    for(let i=0;i<4;i++)line(c,"#ffedc3",.44,-6.4+i,-7,-6.6+i,-5.8);
+    return;
+  }
   if(pattern!=="check"&&pattern!=="stripe")return;
   round(c,-8.4,-19,16.8,4.4,1.5,p.yarn,p.shade);
   round(c,-7,-16,4,8,1,p.yarn,p.shade);
@@ -122,6 +135,9 @@ function pose(k: KnitBitState, t: number, landing: number, large: number, yarn: 
     const reach = 7.4 + Math.min(1, yarn.tension) * 1.3;
     hand.x = 6 + Math.cos(a) * reach; hand.y = -18 + Math.sin(a) * reach;
   }
+  // On the cover, reach around the outside of the visor. The rope and
+  // articulated arm still share the same moving socket.
+  if(yarn?.suspended){hand.x=12.7;hand.y=-25.1;}
   return { x, y, scale, walk, speed, lean, sx, sy, bob, hand };
 }
 

@@ -26,4 +26,14 @@ ok("a preview preserves all other worn slots",tryOn(restored,"sky").yarn==="#bb3
   tryOn(restored,"sky").paint==="#4165a9"&&appearance(restored).paint==="#ff9b75");
 ok("the 90-button paint gift keeps all spendable buttons",confirmWardrobe(restored,"sky",0,"Unlocked")&&
   restored.buttons===80&&appearance(restored).paint==="#4165a9");
+const album=parseWardrobe(null);
+for(let i=0;i<36;i++){
+  const gift=i===5?"iris":i===17?"azure":i===35?"quilt":"";
+  if(gift)ok("preview only before the "+gift+" threshold",!confirmWardrobe(album,gift,0,"Unlocked"));
+  reward(album,"quilt-"+i,2);
+  if(gift)ok("the next distinct patch unlocks "+gift,confirmWardrobe(album,gift,0,"Unlocked"));
+}
+const outfit=appearance(parseWardrobe(album));
+ok("quilt gifts survive a reload without a debit",outfit.yarn==="#7850bd"&&outfit.paint==="#17b1e5"&&
+  outfit.pattern==="quilt"&&album.buttons===72);
 finish();

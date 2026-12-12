@@ -76,7 +76,7 @@ export function cover(canvas:HTMLCanvasElement,outfit:Outfit=PLAIN) {
       const dx=255-x,dy=34-y;
       const hook={x:(dx*Math.cos(spin)+dy*Math.sin(spin))/6.05,y:(dy*Math.cos(spin)-dx*Math.sin(spin))/6.05};
       k.grounded=false;k.facing=i?-1:1;k.vel.y=-30;
-      const strand={target:hook,tension:.9};
+      const strand={target:hook,tension:.9,suspended:true};
       const grip=yarnHand(k,tick,0,strand);
       c.beginPath();c.moveTo(grip.x,grip.y);c.lineTo(hook.x,hook.y);
       cord(c,i?"#297f9a":outfit.yarn||"#ce426a",i?"#aeebff":"#ffc3cb",1);

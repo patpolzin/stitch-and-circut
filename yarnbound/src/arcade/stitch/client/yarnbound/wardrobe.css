@@ -255,3 +255,7 @@
 }
 .yb-wardrobe .pip-heart::before { top:-5px; }
 .yb-wardrobe .pip-heart::after { left:-5px; }
+
+.yb-wardrobe .pip-quilt {
+  background:conic-gradient(#da5170 25%,#ffcd5d 25% 50%,#32a18a 50% 75%,#6557a5 75%) center/14px 14px;
+}

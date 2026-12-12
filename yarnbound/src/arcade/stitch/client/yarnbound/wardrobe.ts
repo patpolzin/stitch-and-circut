@@ -9,7 +9,7 @@ export const checkout = () => ({enabled: REAL_MONEY_ENABLED, status:"unavailable
 type Slot="yarn"|"paint"|"hat"|"pattern";
 type Item={
   id:string; slot:Slot; name:string; value:string;
-  price?:number; earned?:number; patterns?:number;
+  price?:number; earned?:number; patterns?:number; patches?:number;
 };
 const items:Item[]=[
   {id:"spruce",slot:"yarn",name:"Spruce tip",value:"#218875",earned:0},
@@ -24,6 +24,9 @@ const items:Item[]=[
   {id:"peach",slot:"paint",name:"Peach fizz",value:"#ff9b75",earned:45},
   {id:"crest",slot:"hat",name:"Solstice crown",value:"crown",earned:60},
   {id:"sky",slot:"paint",name:"Polar night",value:"#4165a9",earned:90},
+  {id:"iris",slot:"yarn",name:"Wild iris",value:"#7850bd",patches:6},
+  {id:"azure",slot:"paint",name:"Bluebird",value:"#17b1e5",patches:18},
+  {id:"quilt",slot:"pattern",name:"All together",value:"quilt",patches:36},
 ];
 const labels={yarn:"Yarn",paint:"Paint",hat:"Hats",pattern:"Scarves"};
 const slots:Slot[]=["yarn","paint","hat","pattern"];
@@ -44,8 +47,19 @@ export function reward(w:Wardrobe,key:string,amount:number):void {
   w.buttons+=amount;
 }
 
+export function quiltGift(count:number){
+  const gifts=items.filter(i=>i.patches);
+  const at=gifts.find(i=>i.patches===count);
+  const next=gifts.find(i=>i.patches!>count);
+  return {now:at?.name,next:next?next.name+" at "+next.patches+" patches":"All gifts unlocked"};
+}
+
 function unlocked(w:Wardrobe,item:Item,patterns:number):boolean {
   if(item.price)return w.owned.includes(item.id);
+  if(item.patches){
+    const count=Array.from({length:36},(_,n)=>w.rewards["quilt-"+n]).filter(Boolean).length;
+    return count>=item.patches;
+  }
   if(item.patterns)return patterns>=item.patterns;
   return w.earned>=(item.earned??0);
 }
@@ -96,6 +110,7 @@ function terms(w:Wardrobe,item:Item,patterns:number) {
   if(w.wearing[item.slot]===item.id)return "Wearing";
   if(unlocked(w,item,patterns))return item.price?"Owned":item.earned===0?"Free":"Unlocked";
   if(item.price)return item.price+" buttons";
+  if(item.patches)return item.patches+" patches";
   if(item.patterns)return item.patterns===1?"1 pattern":item.patterns+" patterns";
   return item.earned+" earned";
 }

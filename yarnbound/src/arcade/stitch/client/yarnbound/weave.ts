@@ -1,3 +1,4 @@
+import {quiltGift} from "./wardrobe";
 import { hashSeed } from "../../../engine/rng";
 import { endlessCourse } from "../../levels/endless";
 import type { FlourishSummary } from "./flourish";
@@ -78,7 +79,7 @@ export function settle(book:WeaveBook,run:WeaveRun,courseId:string,won:boolean,s
   const next:WeaveRun={seed:run.seed,leg:run.leg+1,path:"blue",score,bestChain,stars};
   if(won)book.saved=next;
   else if(book.saved?.seed===run.seed&&book.saved.leg===run.leg)book.saved=undefined;
-  return {score,best,bestChain,stars,patch,gift,hit,target,next};
+  return {score,best,bestChain,stars,patch,gift,hit,target,next,unlocked:gift?quiltGift(book.patches.length).now:undefined};
 }
 
 const fmt=(n:number)=>n.toLocaleString("en-US");
@@ -101,7 +102,7 @@ export function weavePage(book:WeaveBook,seed:string,invite:boolean){
   ${art(seed,1)}
   ${button("weave-start",invite?"Play route "+seed:"Start a new weave",!book.saved||invite)}
   <div class="weave-seed"><button data-ui="weave-link">Copy route link · ${seed}</button><button data-ui="weave-shuffle">Shuffle</button></div>
-  <div class="weave-book">${quilt(book)}<div><b>${book.patches.length} / 36 patches</b><br>Each new pairing earns a patch and two wardrobe buttons.</div></div>
+  <div class="weave-book">${quilt(book)}<div><b>${book.patches.length} / 36 patches</b><br>Each new pair earns two buttons.<br>${quiltGift(book.patches.length).next}.</div></div>
   <p class="yb-help">Land swings, stomp or team up. Link moves within six seconds for up to ×5. The first real fall ends the run.</p>
   ${book.records.length?`<h3>Best runs</h3>${book.records.map(r=>`<button data-route="${r.seed}" data-ui="weave-record" class="yb-secondary">${r.seed} · ${r.cleared} cleared <b>${fmt(r.score)} pts</b></button>`).join("")}`:""}
   ${back}</section>`;
@@ -113,6 +114,7 @@ export function legPage(run:WeaveRun,out:ReturnType<typeof settle>,won:boolean,p
     <p><b>${won?"Stretch "+run.leg+" complete":"Thread slipped after "+(run.leg-1)+" clears"}</b><br>${out.bestChain} best chain · ${out.stars} goals · +${points} style pts</p>
     ${out.hit?`<div class="weave-bonus">${out.target.text} · +${out.target.bonus}</div>`:""}
     ${out.gift?'<div class="weave-bonus">New patch · +2 buttons</div>':""}
+    ${out.unlocked?`<div class="weave-bonus">${out.unlocked} unlocked in Wardrobe!</div>`:""}
     ${won?`${art(run.seed,run.leg+1)}
       <p class="yb-help">Pick a bonus for the next stretch. Missing it won’t break the thread.</p>
       ${(["blue","red"] as const).map(path=>{
