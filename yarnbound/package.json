@@ -1,0 +1,30 @@
+{
+  "name": "stitch-and-circuit",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:yarnbound": "node scripts/build-yarnbound-preview.mjs",
+    "check:yarnbound": "node scripts/compile-yarnbound.mjs --check && tsc --noEmit && npm run test:stitch",
+    "rooms:yarnbound": "node --import tsx scripts/yarnbound-rooms.ts",
+    "test:yarnbound:phones": "node scripts/yarnbound-phone.cjs && node scripts/yarnbound-regressions.cjs && node scripts/yarnbound-cabinet.cjs && node scripts/yarnbound-offline.cjs",
+    "test:yarnbound:rooms": "node --import tsx scripts/test-yarnbound-rooms.ts && node scripts/yarnbound-duo.cjs",
+    "test:stitch": "tsx src/arcade/stitch/tests/runAll.ts",
+    "test": "npm run check:yarnbound",
+    "build": "npm run build:yarnbound",
+    "dev": "npm run build && npm run rooms:yarnbound",
+    "start": "npm run rooms:yarnbound"
+  },
+  "dependencies": {
+    "pixi.js": "8.9.2",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/ws": "^8.18.1",
+    "esbuild": "0.28.2",
+    "playwright": "1.62.1",
+    "sharp": "0.35.4",
+    "tsx": "^4.23.13",
+    "typescript": "^5"
+  }
+}

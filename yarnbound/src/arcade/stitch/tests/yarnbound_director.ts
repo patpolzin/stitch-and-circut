@@ -1,0 +1,17 @@
+import { Director } from "../client/yarnbound/director";
+import { finish, ok } from "./harness";
+const d = new Director();
+const danger = {type:"enemyWarning",role:"moth",enemy:1,at:{x:94,y:92}} as const;
+const lost = {type:"unraveled",body:"stitch",threadsLeft:4} as const;
+const caught = {type:"buddyCaught",body:"stitch",by:"circuit"} as const;
+ok("offscreen moth stays quiet",d.listen(1,410,[danger])==="build");
+ok("nearby moth adds an answer",d.listen(10,94,[danger])==="peak");
+ok("rescue has space in the mix",d.listen(22,94,[caught,danger])==="relief");
+ok("threat never resumes after relief",d.listen(170,94,[])==="build");
+d.listen(180,80,[lost]);
+ok("first loss gives a short break",d.listen(346,96,[])==="build");
+d.listen(400,90,[lost]);
+ok("nearby second loss extends the break",d.listen(592,50,[danger])==="relief");
+ok("moving on resumes the phrase",d.listen(701,112,[])==="build");
+ok("resting stills the score",d.listen(1002,112,[])==="relief");
+finish();

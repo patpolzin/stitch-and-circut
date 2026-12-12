@@ -1,0 +1,18 @@
+{
+  "gameId": "stitch_circuit",
+  "original": [
+    "Yarnbound characters, authored levels, yarn and terrain graphics, app icon, music and sound effects",
+    "public/stitch-yarnbound/world.webp generated for Yarnbound on 2026-09-06 as recorded in docs/YARNBOUND.md",
+    "Cutstone cabinet bridge from cutstone-arcade main 1faabd4"
+  ],
+  "browser": {
+    "pixi.js": "MIT",
+    "@pixi/colord": "MIT",
+    "earcut": "ISC",
+    "eventemitter3": "MIT",
+    "ismobilejs": "MIT",
+    "parse-svg-path": "MIT"
+  },
+  "developmentRoom": { "ws": "MIT" },
+  "buildAndTest": { "esbuild": "MIT", "sharp": "Apache-2.0", "playwright": "Apache-2.0" }
+}

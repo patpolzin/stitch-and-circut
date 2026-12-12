@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#204e46"/>
+  <circle cx="256" cy="256" r="224" fill="none" stroke="#76b297" stroke-width="7" stroke-dasharray="15 12"/>
+  <g transform="rotate(-17 256 256)">
+    <circle cx="248" cy="250" r="143" fill="#482f36" stroke="#fbe5ae" stroke-width="11"/>
+    <clipPath id="ball"><circle cx="248" cy="250" r="138"/></clipPath>
+    <g clip-path="url(#ball)" stroke-width="24" fill="none" stroke-linecap="round">
+      <path d="M40 285Q145 90 390 65M63 311Q160 121 385 96M89 345Q180 145 395 129M101 390Q196 188 396 160M173 389Q208 225 397 191M212 383Q236 241 408 222M238 411Q268 263 418 253" stroke="#ff8c9b"/>
+      <path d="M80 264Q238 220 382 382M90 297Q235 253 350 414M98 330Q203 283 315 420M131 360Q200 322 275 424" stroke="#ffcd72"/>
+      <path d="M241 34Q218 219 440 346M282 41Q248 202 443 306M327 53Q280 180 478 286M359 65Q317 161 473 247" stroke="#8ce3ee"/>
+    </g>
+    <path d="M189 381C290 418 366 330 403 388" stroke="#fbe5ae" stroke-width="16" stroke-linecap="round" fill="none"/>
+    <circle cx="403" cy="388" r="20" fill="#8ce3ee" stroke="#fbe5ae" stroke-width="7"/>
+  </g>
+</svg>

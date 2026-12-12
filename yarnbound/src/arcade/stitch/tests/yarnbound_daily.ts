@@ -1,0 +1,10 @@
+import {parseProgress} from "../client/yarnbound/progress";
+import {reserve} from "../client/yarnbound/challenge";
+import {finish,ok} from "./harness";
+const p=parseProgress(null);
+ok("today reserved",reserve(p.attempts,"2026-12-12"));
+const next=parseProgress(JSON.stringify(p));
+ok("interrupted daily counts",!reserve(next.attempts,"2026-12-12"));
+ok("next day independent",reserve(next.attempts,"2026-12-13"));
+ok("invalid daily ignored",!Object.keys(parseProgress('{"attempts":{"bad":-1}}').attempts).length);
+finish();
