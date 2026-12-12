@@ -1,13 +1,13 @@
 # Stitch & Circuit · Yarnbound mobile release candidate
 
-**For private review.** The game, tools and reports are on
-`codex/yarnbound-release`. No production catalog entry has changed.
+**For branch review.** The game, tools and reports are on
+`codex/yarnbound-evergreen`. No production catalog entry has changed.
 The [port plan](YARNBOUND-PORT-PLAN.md) includes the exact launch commands,
 the integration test against main and the owner approval gates.
 
 ## Open the review build
 
-Unzip `Yarnbound-offline.zip` and run the following from the folder
+Unzip `Yarnbound-Evergreen.zip` and run the following from the folder
 containing index.html. Visit `http://127.0.0.1:4317/` on that computer.
 Serving the files over HTTP lets the browser load ES modules and install
 the service worker on localhost.
@@ -16,22 +16,42 @@ the service worker on localhost.
 python3 -m http.server 4317 --bind 127.0.0.1
 ```
 
-The Git bundle includes all fourteen local phase branches and their feature
-history. The default checkout below selects the completed review branch.
-Keep the separate main checkout available for the integration test.
+For a source checkout use Node 24 and run
 
 ```sh
-git clone --branch codex/yarnbound-release Yarnbound-branches.bundle yarnbound
-cd yarnbound/apps/arcade
+git clone --branch codex/yarnbound-evergreen https://github.com/patpolzin/stitch-and-circut.git
+cd stitch-and-circut/yarnbound
 npm ci
-npm run build:yarnbound
+npm test
+npm run dev
 ```
+
+The room preview opens at http://127.0.0.1:4318/. The [measurement report](EVERGREEN.md)
+covers phone emulation, first play, route checks and known limits.
+
+## New in Endless Weave
+
+- Pick a shuffled seed or follow a route link. Six openings and six
+  endings give 36 pairings before the deck reshuffles. The middle ring,
+  spool arc, timing and hazards shift with the seed. Every fifth stretch
+  has an easier opening.
+- Land a swing, jump from a helmet, stomp a sentry or find a secret.
+  Link moves within six seconds to raise the multiplier up to ×5.
+  Circuit can catch a slip. Losing your one thread ends the run.
+- At a loom choose a movement goal or a more valuable exploration goal.
+  Missing the goal costs only the bonus. One continuation saves between
+  stretches. Completing a stretch in another run replaces that slot.
+  Your adventure checkpoint stays separate.
+- Collect two wardrobe buttons per new pairing. Wild iris yarn unlocks
+  at six patches, Bluebird paint at 18 and the All together scarf at 36.
+  Each is a cosmetic gift. The five best route scores stay on this device.
+  Sharing a link sends the starting seed only.
 
 ## Start with Buttonwood Meadow
 
 Steer with your left thumb. Tap Jump for a hop or hold for height. Near a
 brass ring, tap Yarn to park the line. Jump to sling from it or tap Yarn
-again to detach. Hold Yarn to climb and lift to let go. Swipe down on Jump
+again to detach. Slide from Yarn onto Jump for a quick sling. Hold Yarn to climb and lift to let go. Swipe down on Jump
 while standing still to drop through a thin shelf.
 
 Walk into the shallow dip after the first stretch of Meadow. Watch Circuit's

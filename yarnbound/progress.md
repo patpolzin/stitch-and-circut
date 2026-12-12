@@ -160,3 +160,34 @@ Game Development Studio. Read the studio, visual debugging and performance
 guidance. Its game-dev CLI and capture adapter are absent. Use the game's
 own scripted Chromium captures and timing checks. No hardware claims.
 Next improve the presentation, swing timing and replay loop together.
+
+## Standalone game · Evergreen review
+
+On codex/yarnbound-evergreen, stacked on the codex/yarnbound-home import.
+The dedicated repository has a different history from the arcade branches.
+The owner selected this review branch workflow and Game Development Studio
+with six specialists. Work stayed in yarnbound/ except for the repository
+README link. No main edits, paid service, asset downloads of uncertain
+provenance or deployment. The Circuit turnaround informed procedural art.
+
+- Reworked the opening, map, village, backgrounds, characters, pause,
+  results and try-on flow. Kept the two local OFL licenses with the build.
+  Corrected the hand sockets, compact screens, font serving and quilt grid.
+- Added the thumb roll, buffered sling and partner brace. One-tick-late
+  crossings rose from 47 to 78 of 126. Duplicate jump events fell from
+  78 to zero across 756 probes.
+- Added Endless Weave, route links, escalating crossings and relief,
+  linked moves, two goal families, a best-five list, continuing at a loom,
+  36 collectible patches and three unlocks. Fixed stale records, saved
+  goal selection and an order-sensitive comparison of shared saves.
+- Hardware-independent evidence is in docs/EVERGREEN.md. The 600.03 s
+  scripted Pixel session cleared 27 runs with 22 catches and no deaths.
+  First catch 4.37 s and first clear 20.01 s. Six PEARL touch replays
+  matched on both phone profiles. The original tests and golden files
+  are intact. 51 suites and 1,429 checks passed alongside room, offline
+  and hall coverage. A clean build matched the working build manifest.
+- Next observe a real first session, test iOS and Android on hardware,
+  and trace the 14 slow frames in 1,105 sampled. Physical comfort, time
+  to fun, thermal limits and actual retention remain open. The real
+  deployment, public room security and remaining D-A8 work are documented
+  in the port plan. No public service was enabled.

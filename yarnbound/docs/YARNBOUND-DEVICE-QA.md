@@ -1,8 +1,6 @@
 # Yarnbound · Phone release checklist
 
-**Hardware sign-off is pending.** The [frame report](./YARNBOUND-PERFORMANCE.md)
-covers Chromium emulation. Its iPhone 14 profile missed frames on the 60 fps
-setting. Test Safari on the phones below. Keep the release in review until the
+**Hardware sign-off is pending.** The [current report](EVERGREEN.md) covers Chromium emulation. The 60 fps tier still has slow frames. Test Safari on the phones below. Keep the release in review until the
 owner has checked the results, including any original device that showed a bug.
 
 | Real phone | Browser | Portrait | Landscape | Installed app | 10 min play |
@@ -16,8 +14,8 @@ Record the commit, date, phone model, OS, browser version, refresh rate, screen
 brightness, initial battery level, charging state, OS power mode and network.
 Identify the surface tested (tab, home screen, room or hall). Use a fresh test
 profile for first play. Preserve existing profiles and saves for upgrade tests.
-Build the standalone game from `apps/arcade` with `npm ci` followed by
-`node scripts/build-yarnbound-preview.mjs`. The output is the repo's `dist/`.
+Build the standalone game from `yarnbound` with `npm ci` followed by
+`node scripts/build-yarnbound-preview.mjs`. The output is `yarnbound/dist/`.
 
 ## Observe a first session before showing the controls
 
@@ -40,6 +38,25 @@ After the observation, try walking into the shallow dip near the first loom
 instead of jumping it. Check for one catch, a readable reaction and a safe
 landing while moving forward. Repeat around the first gap in The Spoolworks.
 A loop of repeated catches without progress fails this check.
+
+## Endless Weave and the new art
+
+- [ ] Open the title in both orientations. Check the ribbon, hands on the
+  ropes, antenna, buttons and safe areas. Repeat with a saved checkpoint,
+  Pair phones available, large text and reduced motion.
+- [ ] Keep your left thumb moving and roll the right thumb from Yarn onto
+  Jump. Look for one sling without a second hop on landing. Try a quick
+  lift between buttons and a roll back to Yarn.
+- [ ] Open `?weave=PEARL`, compare the direct path with a jump to the middle
+  spool and finish. Check the goal, points, patch and two-button award.
+  Repeat to confirm the patch pays once. Copy a link and compare layouts.
+- [ ] Choose the exploration goal. Return to title, reload and continue.
+  Check that the same goal and score return. Lose the thread and verify
+  adventure resume still works. Try a fresh weave and an old best score.
+- [ ] Preview Wild iris, Bluebird and All together. Locked items must leave
+  the balance and equipped gear unchanged. Wear an unlocked piece and check
+  title, wardrobe, gameplay and reload. Compare Circuit with the supplied
+  visor, cyan eyes, silver shell and knitted joints at phone size.
 
 ## Two thumbs and interruptions
 
@@ -93,7 +110,7 @@ A loop of repeated catches without progress fails this check.
 
 ## Private two-phone room
 
-Use the development host on trusted Wi-Fi only. From `apps/arcade` after the
+Use the development host on trusted Wi-Fi only. From `yarnbound` after the
 build, substitute the computer's private LAN address in
 `HOST=192.168.1.20 node --import tsx scripts/yarnbound-rooms.ts`. Open
 `http://192.168.1.20:4318/` with that address. This separate test server enables
@@ -104,7 +121,7 @@ Pair phones. Keep invitation links private and stop the server after testing.
   each screen. Try the opposite host seat in a new room.
 - [ ] Pause from either phone and check both screens stop. Resume together,
   cross a gap and finish a course. Check both progress records and the host's
-  local `apps/arcade/build/yarnbound-matches.jsonl` for ordered actions and end.
+  local `yarnbound/build/yarnbound-matches.jsonl` for ordered actions and end.
 - [ ] In another room try a third join, background one phone and disconnect.
   Confirm a full room rejects the extra seat and the remaining player can
   return home after a disconnect. Record latency or drift. Rejoining an

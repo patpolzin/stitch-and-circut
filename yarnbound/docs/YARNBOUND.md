@@ -2,8 +2,7 @@
 
 The [mobile release candidate](./YARNBOUND-RELEASE-NOTES.md)
 builds as an independent cabinet. See the [port plan](./YARNBOUND-PORT-PLAN.md)
-for the build, test commands and integration gates. The alternate Next wrapper
-retains the earlier workshop. The standalone build opens Yarnbound directly.
+for the build, test commands and integration gates. The standalone build opens Yarnbound directly. See the [Evergreen review](EVERGREEN.md) for Endless Weave and the current tests.
 
 ## Design
 
@@ -38,7 +37,7 @@ Escape remains a recovery shortcut. Prompts follow the current bindings.
 
 Two independent lines keep co-op compatible with platforming. Each player has
 an aimed ring grapple; a separate shared buddy line connects the pair within
-12 tiles when there is a clear route. PULL winches the other body without
+12 tiles when there is a clear route. Pulling is automatic on touch. The optional keyboard and gamepad Pull binding winches the other body without
 releasing or redirecting the ring grapple. Letting go stops manual hauling.
 Both players have the same input and physics, including in local co-op.
 
@@ -50,7 +49,7 @@ pull through a wall or water, drag its rescuer off their footing, or haul a
 partner who is holding their own scenery anchor. Separated players reconnect
 when they are back within reach. No positions are teleported by the agent.
 
-Jumping while suspended from a pin gives an upward sling and releases only the
+Sliding from Yarn onto Jump or jumping while suspended from a pin gives an upward sling and releases only the
 grapple. Earned horizontal momentum survives while steering in its direction;
 steering against it brakes. The buddy line remains available during the sling.
 Assisted aiming highlights an unobstructed ring within actual yarn
@@ -63,6 +62,11 @@ tap-to-reel, sound captions, larger text, calmer effects, assist badges,
 a hidden clock and a clean-run ghost. Circuit is the default partner. Local
 co-op uses a shared keyboard or two gamepads. Private duets use the
 [room server](./YARNBOUND-PORT-PLAN.md).
+
+## Endless Weave
+
+The release notes cover [the seeded run, chain scoring and patch gifts](YARNBOUND-RELEASE-NOTES.md#new-in-endless-weave).
+The independent game is under `yarnbound/`. Use `npm test` and `npm run build` there.
 
 ## Historical notes
 

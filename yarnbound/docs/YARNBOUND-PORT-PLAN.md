@@ -4,7 +4,17 @@
 hall can launch the cabinet today in a local integration test. Leave the
 catalog disabled until the owner approves the remaining release gates.
 
-## Branch map
+## Source of truth
+
+Use [patpolzin/stitch-and-circut, codex/yarnbound-evergreen](https://github.com/patpolzin/stitch-and-circut/tree/codex/yarnbound-evergreen/yarnbound).
+The dedicated repository starts at its own `main` commit `6f338cc`.
+Commit `cb21330` brings the standalone TypeScript game from `ccdb05c` into
+`yarnbound/`. The existing Flutter project stays separate. Review this branch
+against the dedicated repository's main. Supply the hall with a versioned
+static build and its URL. No game source or unrelated histories need to be
+merged into the hall.
+
+## Historical arcade branch map
 
 Verified with git merge-base, rev-list and ls-tree. Main 1faabd4 (26 commits)
 and gameplay-polish 3f4bbc4 (25) have **no common ancestor**. README.md is the
@@ -17,7 +27,7 @@ stack. Main's CLAUDE.md places this game outside the hall's source tree.
 | main · 1faabd4 | pnpm workspace, Vite/Preact hall, Fastify service, adapter, cabinet bridge, disabled stitch_circuit catalog row |
 | feat/stitch-circuit-yarnbound-mobile · d99420b | Next package, workshop, six courses, local play, separate haul and preview. Already included through 48a00a1. |
 | feat/stitch-circuit-gameplay-polish · 3f4bbc4 | Seven more commits including the merge, checkpoints, remapping, moving worlds, secrets, Circle, Tanglekeeper, navigation and pointer ownership. Starting point for this work. |
-| codex/yarnbound-release | Tip of the fourteen stacked branches listed in [the journal](../progress.md). Review each against the previous tip. Take the release tip once for the game. |
+| codex/yarnbound-release | Tip of the fourteen stacked branches listed in [the journal](../progress.md). Source for the independent import. Future game changes live in the dedicated repository. |
 
 Do not cherry-pick the feature history into main. The release includes a
 source copy of main's bridge and tsconfig.base.json in efe434d for independent
@@ -26,19 +36,19 @@ against the chosen main revision and rerun integration before adopting changes.
 
 ## Reproduce locally
 
-Use Node 24. From the release checkout, with a separate main checkout and
+Use Node 24. From the dedicated review checkout, with a separate Cutstone arcade main checkout and
 its frozen dependencies installed using pnpm 10.33.0, run these commands.
 Use a clean checkout for packaging so that dist has no stale hashed chunks.
 
 ```sh
-cd apps/arcade
+cd yarnbound
 npm ci
 npm run check:yarnbound
 npm run build:yarnbound
-# In separate terminals from apps/arcade
-python3 -m http.server 4317 --bind 127.0.0.1 --directory ../../dist
+# In separate terminals from yarnbound
+python3 -m http.server 4317 --bind 127.0.0.1 --directory dist
 npm run rooms:yarnbound
-# From another shell in apps/arcade, with Chromium installed
+# From another shell in yarnbound, with Chromium installed
 export CHROMIUM=/usr/bin/chromium
 npm run test:yarnbound:phones
 npm run test:yarnbound:rooms
@@ -47,8 +57,8 @@ BOTH=1 node scripts/yarnbound-perf.cjs
 node scripts/yarnbound-journey.cjs
 ```
 
-The standalone build skips the alternate shell's prebuild asset fetcher.
-Keep apps/arcade/preview, licensing, scripts, public/stitch-yarnbound, the
+The standalone build is independent of the arcade shell.
+Keep yarnbound/preview, licensing, scripts, public/stitch-yarnbound, the
 TypeScript paths and package lock, src/arcade/stitch and src/arcade/engine/rng.ts
 in the game checkout. Build from standalone.ts. The Next catalog, API,
 session and Workshop wrappers stay outside the entry graph. See the
@@ -58,10 +68,10 @@ Keep all golden fixtures and tests intact.
 ## Host contract and evidence
 
 1. Serve the complete static dist tree under a dedicated HTTPS game path
-   ending in a slash. Set frame-ancestors to the trusted hall and allow its
+   ending in a slash. Serve .woff2 as font/woff2. Preserve the asset paths in sw.js. Set frame-ancestors to the trusted hall and allow its
    origin in the hall frame policy. The game trusts its own origin by default.
    For a distinct origin add `<meta name="hall-origin" content="https://hall.example">`
-   to apps/arcade/preview/yarnbound.html **before** building. Use the exact
+   to yarnbound/preview/yarnbound.html **before** building. Use the exact
    scheme, host and port, without a path. Verify third-party storage policy.
 2. Set cabinetUrl to the directory URL. The hall adds ?cabinet=1. Only a
    framed launch uses the bridge. Check BOOT, HELLO, READY and STARTED, then
