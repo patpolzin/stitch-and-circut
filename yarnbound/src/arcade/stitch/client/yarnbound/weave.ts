@@ -119,7 +119,7 @@ export function legPage(run:WeaveRun,out:ReturnType<typeof settle>,won:boolean,p
   return `<section class="yb-panel weave-page" role="dialog" aria-label="Endless result">
     <div class="yb-kicker">${out.best?"NEW PERSONAL BEST":"ENDLESS WEAVE"} · ${run.seed}</div>
     <h2>${fmt(out.score)} points</h2>
-    <p><b>${won?"Stretch "+run.leg+" complete":"Thread slipped after "+(run.leg-1)+" clears"}</b><br>${out.bestChain} best chain · ${out.stars} goals · +${points} style pts</p>
+    <p><b>${won?"Stretch "+run.leg+" complete":"Thread slipped on stretch "+run.leg}</b><br>Best chain ${out.bestChain} · ${out.stars} ${out.stars===1?"goal":"goals"} · ${points} style pts</p>
     ${out.hit?`<div class="weave-bonus">${out.target.text} · +${out.target.bonus}</div>`:""}
     ${out.gift?'<div class="weave-bonus">New patch · +2 buttons</div>':""}
     ${out.unlocked?`<div class="weave-bonus">${out.unlocked} unlocked in Wardrobe!</div>`:""}
