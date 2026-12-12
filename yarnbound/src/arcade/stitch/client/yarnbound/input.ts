@@ -250,7 +250,8 @@ export class AdventureActions {
 export class AdventureInput extends AdventureActions {
   bindings:[Bindings,Bindings]=defaultBindings();
   private cleanup:(()=>void)[]=[];
-  private pointers=new Map<number,{action:Action|null;home:Action;source:string;el:HTMLElement;type:string}>();
+  private pointers=new Map<number,{action:Action|null;home:Action;source:string;el:HTMLElement;type:string;
+    sling?:{seat:BodyId;tick:number}}>();
   // Pause owns its debounce: clear() is called by the pause callback itself.
   private pauseHeld=[false,false];
   private active=false;
@@ -262,6 +263,7 @@ export class AdventureInput extends AdventureActions {
     return id==="stitch"?this.sampleJump(sim,id,input):input;
   }
   sampleJump(sim:StitchSim,id:BodyId,input:InputState):InputState{
+    if(this.contextual&&input.jumpHeld)this.sampleSlide(sim,id,input);
     const touch=this.jumpTouch;
     if(!touch)return input;
     const body=sim.bodies[id],map=sim.level.map,box=bodyBox(body);
@@ -282,6 +284,27 @@ export class AdventureInput extends AdventureActions {
     }else if(waiting)input.jumpPressed=true;
     this.jumpTouch=null;
     return input;
+  }
+  // A flying line catches after the jump check. Keep the slide on its
+  // original pointer so lifting, canceling or losing capture discards it.
+  // The movement buffer owns the deadline and any jump already spent.
+  private sampleSlide(sim:StitchSim,id:BodyId,input:InputState){
+    const body=sim.bodies[id],strand=sim.strands[id];
+    for(const p of this.pointers.values()){
+      if(p.home!=="yarn"||p.action!=="jump")continue;
+      if(body.life!=="alive"||body.grounded||body.dropTicks||body.wallDir||
+        input.crouch||input.axisX*body.facing<0){
+        delete p.sling;
+      }else if(input.jumpPressed){
+        if(strand.phase==="flying"&&this.state.released.has("yarn"))p.sling={seat:id,tick:sim.tick};
+      }else if(p.sling&&sim.tick>p.sling.tick){
+        // Movement decrements the buffer before testing it this step.
+        const active=p.sling.seat===id&&body.bufferTicks>1;
+        if(active&&strand.phase==="flying")continue;
+        delete p.sling;
+        if(active&&strand.phase==="latched"&&strand.attach.kind==="pin")input.jumpPressed=true;
+      }
+    }
   }
   get enabled(){return this.active;}
   set enabled(value:boolean){this.active=value;if(!value)this.clear();}
