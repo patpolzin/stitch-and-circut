@@ -16,7 +16,7 @@ export type SimEvent =
   | { type: "buddyCaught"; body: BodyId; by: BodyId }
   | { type: "spoolTaken"; body: BodyId; spool: number; at: Vec2 }
   | { type: "springBounced"; body: BodyId; at: Vec2 }
-  | { type: "jumped"; body: BodyId }
+  | { type: "jumped"; body: BodyId; sling?: boolean }
   | { type: "landed"; body: BodyId; impact: number }
   | { type: "stomped"; body: BodyId; enemy: number }
   | { type: "yarnFired"; body: BodyId }

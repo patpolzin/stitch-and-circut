@@ -2,7 +2,7 @@ import { BODY_H, TILE } from "../core/constants";
 import type { Sliders } from "../core/config";
 import { dist, segmentIntersectsAABB, type AABB, type Vec2 } from "../core/math";
 import { other, type BodyId } from "../types";
-import { bodyCenter } from "../actor/knitbit";
+import { bodyBox, bodyCenter } from "../actor/knitbit";
 import { anchorPos } from "../yarn/strand";
 import { needsBuddyCatch } from "../yarn/buddy";
 import type { StitchSim } from "../sim";
@@ -34,7 +34,7 @@ export interface WorldView {
   yarnbound?: boolean;
   buddy?: { connected: boolean; beingPulled: boolean };
   tick: number;
-  self: { pos: Vec2; vel: Vec2; grounded: boolean; latched: boolean; canDrop?: boolean;supportId?:string };
+  self: { pos: Vec2; vel: Vec2; grounded: boolean; latched: boolean; canDrop?: boolean; canBrace?: boolean; supportId?:string };
   partner: { pos: Vec2; vel: Vec2; grounded: boolean; latched: boolean; falling: boolean;supportId?:string };
   pins: { id: number; pos: Vec2; occupied: boolean; reachable?: boolean }[];
   terminals: { id: number; pos: Vec2; circuitId: string; covered: boolean; closed?:boolean }[];
@@ -56,6 +56,7 @@ export function buildWorldView(sim: StitchSim, self: BodyId): WorldView {
   const hazards = sim.hazardBoxes();
   const myPos = bodyCenter(me);
   const theirPos = bodyCenter(them);
+  const feet = {...bodyBox(me), y:me.pos.y+BODY_H, h:2};
 
   const pinTaken = new Set<number>();
   for (const id of sim.present) {
@@ -90,6 +91,8 @@ export function buildWorldView(sim: StitchSim, self: BodyId): WorldView {
       vel: { x: me.vel.x, y: me.vel.y },
       grounded: me.grounded,
       latched: myStrand.phase === "latched",
+      canBrace: me.grounded && !me.supportId && !sim.level.map.touches({...bodyBox(me),y:me.pos.y-BODY_H},Tile.Solid) &&
+        !sim.level.map.touches(feet,Tile.BeltL) && !sim.level.map.touches(feet,Tile.BeltR),
       canDrop: me.grounded && (!!me.supportId||sim.level.map.at(Math.floor(myPos.x/TILE),Math.floor((myPos.y+HALF_BODY_H+1)/TILE))===Tile.OneWay),
       supportId:me.supportId,
     },

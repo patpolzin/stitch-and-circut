@@ -1,7 +1,7 @@
 import { Rng } from "@/arcade/engine/rng";
 import { BODY_W, DT, TILE } from "../core/constants";
 import type { MovementConfig } from "../core/config";
-import { dist, pointSegDist, segmentIntersectsAABB, type Vec2 } from "../core/math";
+import { dist, overlaps, pointSegDist, segmentIntersectsAABB, type Vec2 } from "../core/math";
 import { emptyInput, type InputState } from "../input";
 import type { BodyId } from "../types";
 import { maxLen } from "../yarn/strand";
@@ -164,6 +164,18 @@ export class AgentBrain {
     if(view.tick>=this.destinationUntil || view.hazards.some(h=>segmentIntersectsAABB(goal,{x:goal.x,y:goal.y+HALF_BODY_H-1},h))){
       this.sendTo(null);
       return null;
+    }
+    // Once parked, offer a stable helmet for the rest of the order. Check
+    // headroom for both friends, including lanes currently between sweeps.
+    const {self}=view;
+    if(self.grounded&&!self.latched&&self.canBrace&&Math.abs(self.vel.x)<1&&dist(self.pos,goal)<12){
+      const stack={x:self.pos.x-BODY_W,y:self.pos.y-3*HALF_BODY_H,w:2*BODY_W,h:4*HALF_BODY_H};
+      if(!view.hazards.some(h=>overlaps(h,stack)) &&
+         !view.cycles?.some(c=>c.kind!=="wind"&&overlaps(c.area,stack))){
+        const brace=this.brake(view);
+        brace.crouch=true;
+        return brace;
+      }
     }
     const order={...view,partner:{...view.partner,pos:goal,grounded:true,latched:false,supportId:undefined}};
     return this.tryMechanism(order)??this.follow(order,4,false,true);

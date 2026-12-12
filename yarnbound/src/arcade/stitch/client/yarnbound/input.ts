@@ -3,7 +3,7 @@ import type { StitchSim } from "../../sim/sim";
 import { other, type BodyId } from "../../sim/types";
 import { Tile } from "../../sim/world/tiles";
 import { bodyBox, bodyCenter } from "../../sim/actor/knitbit";
-import { dist, type Vec2 } from "../../sim/core/math";
+import { dist, pointSegDist, type Vec2 } from "../../sim/core/math";
 import { clearYarnShot } from "../../sim/world/aim";
 import { buddyPath, needsBuddyCatch } from "../../sim/yarn/buddy";
 import { padOccupants } from "../../sim/world/encounter";
@@ -248,6 +248,32 @@ export class AdventureInput extends AdventureActions {
         if(touch.down)return;
       }
       if(p.home!=="left"&&p.home!=="right"){
+        // Keep pointer capture on Yarn. Moving this thumb directly onto
+        // Jump transfers its ownership once, in the same simulation sample.
+        if(this.contextual && p.type==="touch" && p.home==="yarn"){
+          const jump=root.querySelector<HTMLElement>('[data-action="jump"]');
+          if(jump && p.action==="jump"){
+            if(!inside(jump,18))this.endPointer(e.pointerId,true);
+            return;
+          }
+          if(jump && !this.state.is("jump") && this.state.held.get("yarn")?.size===1){
+            if(inside(jump,0)){
+              this.state.set("yarn",p.source,false);
+              this.state.set("jump",p.source,true);
+              p.action="jump";
+              this.paintPressed();
+              this.onInput?.(e.timeStamp);
+              return;
+            }
+            // Permit the gap between staggered buttons, including mirrored
+            // layouts. Leaving this path still cancels without releasing.
+            const center=(el:HTMLElement)=>{
+              const r=el.getBoundingClientRect();
+              return {x:(r.left+r.right)/2,y:(r.top+r.bottom)/2};
+            };
+            if(pointSegDist({x:e.clientX,y:e.clientY},center(p.el),center(jump))<=22)return;
+          }
+        }
         // A small thumb allowance avoids accidental releases. A deliberate
         // slide away cancels, without synthesizing a yarn tap or another jump.
         if(!inside(p.el,18))this.endPointer(e.pointerId,true);
@@ -279,6 +305,12 @@ export class AdventureInput extends AdventureActions {
   private endPointer(id:number,cancel:boolean){
     const p=this.pointers.get(id);if(!p)return;this.pointers.delete(id);
     if(cancel&&this.jumpTouch?.id===id)this.jumpTouch=null;
+    if(cancel && p.home==="yarn" && p.action==="jump" &&
+       this.state.released.has("yarn") && !this.state.is("yarn")){
+      this.state.pressed.delete("yarn");
+      this.state.released.delete("yarn");
+      this.cancelAction("yarn");
+    }
     if(p.action){
       this.state.set(p.action,p.source,false);
       if(cancel&&!this.state.is(p.action)){this.state.pressed.delete(p.action);this.state.released.delete(p.action);this.cancelAction(p.action);}

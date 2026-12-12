@@ -66,6 +66,8 @@ export interface SimConfig {
   /** Which bodies exist. Solo hub wandering is ["stitch"]. */
   bodies?: BodyId[];
   startThreads?: number;
+  /** Endless keeps button scoring but never awards another life. */
+  singleLife?: boolean;
   /** Adventure keeps checkpoints playable; challenge retains finite threads. */
   checkpointRetries?: boolean;
 }
@@ -308,6 +310,7 @@ export class StitchSim {
     }
 
     const onHelmet=this.bodies.stitch.supportId==="circuit-helmet";
+    const facing = { stitch: this.bodies.stitch.facing, circuit: this.bodies.circuit.facing };
     // ── 1-3. timers + movement per present body ──
     for (const id of this.present) {
       const k = this.bodies[id];
@@ -356,21 +359,36 @@ export class StitchSim {
         continue;
       }
       const inp = input[id];
-      // A jump from a pin is a deliberate sling: launch and let the rope go.
-      // Both humans and Circuit have exactly the same move available.
-      if (this.cfg.level.yarnbound && inp.jumpPressed && !k.grounded &&
-          s.phase === "latched" && s.attach.kind !== "body" && k.life === "alive") {
-        events.push(...releaseStrand(s));
-        k.vel.y = Math.min(k.vel.y, -this.mc.jumpVel * 0.72);
-        k.bounceTicks = 14;
-        events.push({ type: "jumped", body: id });
-      }
       const wantsFire = this.sliders.holdToLatch
         ? inp.yarnHeld && s.phase === "idle"
         : inp.yarnPressed;
-      const wantsRelease = this.sliders.holdToLatch
+      let wantsRelease = this.sliders.holdToLatch
         ? !inp.yarnHeld && s.phase === "latched"
         : inp.yarnPressed && s.phase === "latched";
+
+      if (this.cfg.level.yarnbound && (s.phase === "latched" || k.slingTicks)) {
+        // The right thumb can take six ticks (100 ms) to reach Jump. Only
+        // explicit scenery releases arm this, never a pop, miss or rescue.
+        const attached = s.phase === "latched" && (s.attach.kind === "pin" ||
+          (s.attach.kind === "fabric" && s.attach.expiresTick > this.tick));
+        const airborne = k.life === "alive" && !k.grounded && !k.dropTicks && !inp.crouch;
+        const remaining = s.phase === "retracting" && !inp.yarnPressed ? k.slingTicks ?? 0 : 0;
+        const jumping = events.some(e => e.type === "jumped" && e.body === id);
+        // Reversing the controls cancels a launch. A pendulum swinging
+        // back while the player keeps holding forward does not.
+        const eligible = airborne && !k.wallDir && facing[id] * inp.axisX >= 0;
+        if (attached && airborne && inp.jumpPressed) wantsRelease = true;
+        if (eligible && !jumping && inp.jumpPressed && (attached || remaining > 0)) {
+          k.vel.y = Math.min(k.vel.y, -this.mc.jumpVel * 0.72);
+          k.bounceTicks = 14;
+          k.bufferTicks = k.coyoteTicks = 0;
+          events.push({ type: "jumped", body: id, sling: true });
+        }
+        // A ground, coyote or wall jump has already spent the press. Never
+        // emit two jump events, or let a buffered press fire again on landing.
+        if (!eligible || jumping || inp.jumpPressed) k.slingTicks = 0;
+        else k.slingTicks = attached && wantsRelease ? 6 : Math.max(0, remaining - 1);
+      }
 
       if (wantsRelease) {
         events.push(...releaseStrand(s));
@@ -450,6 +468,13 @@ export class StitchSim {
 
     // ── 7. world logic ──
     this.worldLogic(events);
+
+    for (const id of this.present) {
+      const k = this.bodies[id];
+      if (k.slingTicks && (k.life !== "alive" || k.grounded ||
+          events.some(e => "body" in e && e.body === id &&
+            (e.type === "buddyCaught" || e.type === "stomped" || e.type === "saved")))) k.slingTicks = 0;
+    }
 
     return events;
   }
@@ -813,7 +838,7 @@ export class StitchSim {
           this.takenButtons.add(b.id);
           this.buttons++;
           events.push({ type: "buttonTaken", body: id, count: this.buttons });
-          if (this.buttons % 10 === 0) {
+          if (!this.cfg.singleLife && this.buttons % 10 === 0) {
             this.threads++;
             events.push({ type: "threadRefilled", threads: this.threads });
           }
@@ -956,6 +981,7 @@ export class StitchSim {
       const s = this.strands[id];
       f.add(s.phase === "idle" ? 0 : s.phase === "flying" ? 1 : s.phase === "latched" ? 2 : 3);
       f.add(s.restLen);
+      if (k.slingTicks) { f.add(k.slingTicks); f.add(k.facing); }
     }
     for (const m of this.moths) {
       f.add(m.pos.x);

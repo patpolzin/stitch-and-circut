@@ -6,14 +6,19 @@ import type { StitchSim } from "../sim";
 import { Tile } from "../world/tiles";
 import { bodyCenter } from "./knitbit";
 
+/** Shared by the collision pass and the ready pose on Circuit's helmet. */
+export function helmetReady(sim:StitchSim):boolean {
+  const {stitch:rider,circuit:base}=sim.bodies;
+  return !!sim.cfg.level.yarnbound && sim.present.length===2 &&
+    base.life==="alive" && rider.life==="alive" && base.grounded && !rider.dropTicks &&
+    sim.strands.stitch.phase!=="latched" && Math.abs(base.vel.x)<=1 &&
+    (base.crouching || sim.cfg.aiPartner===false);
+}
+
 /** Circuit is a one-way support. The rider, never the brace, chooses to launch. */
 export function stepBoost(sim:StitchSim,input:Record<BodyId,InputState>,events:SimEvent[],onHelmet=false):void {
-  if(!sim.cfg.level.yarnbound || sim.present.length!==2)return;
+  if(!helmetReady(sim) || input.circuit.axisX!==0)return;
   const {stitch:rider,circuit:base}=sim.bodies;
-  if(base.life!=="alive"||rider.life!=="alive"||!base.grounded||rider.dropTicks||
-     sim.strands.stitch.phase==="latched"||Math.abs(base.vel.x)>1||input.circuit.axisX!==0)return;
-  // A human Circuit can steady the helmet by simply releasing movement.
-  if(!input.circuit.crouch && sim.cfg.aiPartner!==false)return;
   if(Math.abs(rider.pos.x-base.pos.x)>BODY_W)return;
   const top=base.pos.y;
   if(onHelmet && rider.vel.y<0 && events.some(e=>e.type==="jumped"&&e.body==="stitch")){
