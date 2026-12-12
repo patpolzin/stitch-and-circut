@@ -1,3 +1,4 @@
+import { FLOW, trick } from "./flow";
 import { DT, ticksFromMs } from "../core/constants";
 import type { MovementConfig } from "../core/config";
 import { clamp } from "../core/math";
@@ -48,9 +49,20 @@ export function stepMovement(
   // ── horizontal ──
   const accel = k.grounded ? mc.runAccelGround : mc.runAccelAir*(Math.abs(k.vel.y)<90?(mc.apexControlMult??1):1);
   const target = k.crouching ? 0 : input.axisX * mc.runMax;
+  if(k.trickTicks)k.trickTicks--;
+  if(k.scrambleTicks)k.scrambleTicks--;
+  if(k.flowTicks){
+    if(k.crouching || input.axisX*k.vel.x<=0 || Math.abs(k.vel.x)<=mc.runMax)k.flowTicks=0;
+    else if(k.grounded){
+      // A landing is a brief opportunity to chain another jump. Only
+      // continuing to run preserves the speed. Reversal brakes normally.
+      k.flowTicks--;
+      k.vel.x=Math.sign(k.vel.x)*Math.max(mc.runMax,Math.abs(k.vel.x)-FLOW.carryDecay);
+    }
+  }
   const coast = opts.preserveMomentum && !k.grounded && Math.abs(k.vel.x) > mc.runMax &&
     (input.axisX === 0 || Math.sign(input.axisX) === Math.sign(k.vel.x));
-  if (opts.swinging || coast) {
+  if (opts.swinging || coast || k.flowTicks) {
     // A pendulum is allowed to be faster than legs — that is the entire
     // point of the strand. Steering on the arc nudges, it never brakes:
     // above run speed the stick has no authority, so momentum earned by
@@ -89,10 +101,19 @@ export function stepMovement(
       if (opts.preserveMomentum) { k.vel.x += launchBelt+(opts.supportVelocity?.x??0);k.vel.y+=Math.min(0,opts.supportVelocity?.y??0); }
       k.supportId=undefined;
       events.push({ type: "jumped", body: k.id });
-    } else if (opts.wallJump && wall !== 0) {
+    } else if (opts.wallJump && wall !== 0 && !(input.axisX===wall&&k.scrambleTicks)) {
+      const scramble=opts.preserveMomentum&&k.wallDir===wall&&input.axisX===wall&&!opts.swinging;
       k.vel.y = -mc.wallJumpVel.y;
-      k.vel.x = -wall * mc.wallJumpVel.x;
-      k.facing = wall === 1 ? -1 : 1;
+      if(scramble){
+        // Press into cloth to climb it. Release the direction or turn
+        // away to use the familiar kick away from the wall.
+        k.vel.x=0;
+        k.scrambleTicks=FLOW.scrambleTicks;
+        trick(k,"scramble",events);
+      }else{
+        k.vel.x = -wall * mc.wallJumpVel.x;
+        k.facing = wall === 1 ? -1 : 1;
+      }
       k.wallGraceTicks=0;k.lastWallDir=0;
       k.bufferTicks = 0;
       events.push({ type: "jumped", body: k.id });
@@ -151,6 +172,7 @@ export function stepMovement(
   if (res.hitX) k.vel.x = 0;
   if (res.hitY) {
     if (k.vel.y > 0 && wasAirborne) {
+      if(k.flowTicks && input.axisX*k.vel.x>mc.runMax)trick(k,"carry",events);
       events.push({ type: "landed", body: k.id, impact: clamp(k.vel.y / mc.maxFall, 0, 1) });
     }
     k.vel.y = 0;

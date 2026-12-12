@@ -27,6 +27,11 @@ export interface KnitBitState {
   stompGrace: number;    // just bounced — brief invulnerability
   bounceTicks: number;   // authored spring / sling launch is not cut by released jump
   slingTicks?: number;   // remaining jump window after a deliberate airborne release
+  flowTicks?:number;
+  catchTicks?:number;
+  scrambleTicks?:number;
+  trick?:import("./flow").Trick;
+  trickTicks?:number;
   wallGraceTicks?:number;
   lastWallDir?:-1|0|1;
   supportId?:string;
@@ -52,6 +57,8 @@ export function makeKnitBit(id: BodyId, spawn: Vec2): KnitBitState {
     stompGrace: 0,
     bounceTicks: 0,
     slingTicks: 0,
+    flowTicks: 0, catchTicks: 0, scrambleTicks: 0,
+    trick: undefined, trickTicks: 0,
   };
 }
 

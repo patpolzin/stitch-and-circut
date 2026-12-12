@@ -235,6 +235,21 @@ export class AgentBrain {
     const directed=this.directed(view);
     if(directed)return this.record(view,directed);
 
+    // Respond to a deliberate team hold only on a clear, static footing.
+    // The partner's signal expires as soon as their button is released.
+    const last=this.mimicQueue.at(-1);
+    if(view.yarnbound&&view.mode==="follow"&&last?.teamHeld&&last.tick===view.tick&&
+      view.buddy?.connected&&view.self.canBrace&&view.self.grounded&&!view.self.latched&&
+      !view.self.supportId&&dist(view.self.pos,view.partner.pos)<8*TILE){
+      const safe={x:view.self.pos.x-TILE,y:view.self.pos.y-3*TILE,w:2*TILE,h:4*TILE};
+      if(!view.hazards.some(h=>overlaps(safe,h)) &&
+          !view.cycles?.some(c=>c.kind!=="wind"&&overlaps(c.area,safe))){
+        const brace=this.brake(view);
+        brace.teamHeld=true;
+        brace.crouch=true;
+        return this.record(view,brace);
+      }
+    }
     const mechanism=this.tryMechanism(view);
     if(mechanism)return this.record(view,mechanism);
 
@@ -569,9 +584,22 @@ export class AgentBrain {
     // Table 4.2 — "Stay near P1, latch if P1 latches." §10.5 puts the
     // shared pin ahead of any other pin when the partner is swinging, and
     // §3.2.3 says one ring holds both, so try theirs before ours.
-    if (copyLatch && view.partner.latched && !view.self.latched) {
+    // A ground latch may be a running launch. Stay on the ground and
+    // share its speed unless the partner has actually started climbing.
+    if (copyLatch && view.partner.latched && !view.self.latched &&
+        (!view.yarnbound || !view.partner.grounded)) {
       const reach = maxLen(this.mc) * 0.9;
-      const pin = this.sharedPin(view, reach) ?? this.nearestPin(view, reach);
+      const direction=Math.sign(view.partner.vel.x);
+      // A fast, deliberate swing can use a second pin. For a climb
+      // or a lone pin we still take the same handhold as the partner.
+      const relay=view.yarnbound&&view.mode==="follow"&&
+        view.partner.vel.x*direction>this.mc.runMax*.85&&
+        this.mimicQueue.at(-1)?.axisX===direction&&view.pins.find(p=>{
+          const gap=(p.pos.x-view.partner.pos.x)*direction;
+          return !p.occupied&&p.reachable===true&&gap>2*TILE&&gap<7*TILE&&
+            p.pos.y<view.partner.pos.y&&dist(view.self.pos,p.pos)<reach;
+        });
+      const pin = relay || this.sharedPin(view, reach) || this.nearestPin(view, reach);
       if (pin && this.canFire(view, false)) {
         aimAt(inp, view.self.pos, pin.pos);
         this.fire(inp, "pin");

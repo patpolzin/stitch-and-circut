@@ -13,6 +13,9 @@ export interface InputState {
   jumpHeld: boolean;
   yarnPressed: boolean;
   yarnHeld: boolean;
+  /** Contextual two-player gesture. Canceled pointers never release a charge. */
+  teamHeld?: boolean;
+  teamReleased?: boolean;
   /** Yarnbound's independent companion winch; does not consume a grapple. */
   pullHeld?: boolean;
   reel: -1 | 0 | 1;

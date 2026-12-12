@@ -1,3 +1,4 @@
+import { trick } from "./flow";
 import { BODY_H, BODY_W, DT } from "../core/constants";
 import type { SimEvent } from "../core/events";
 import type { InputState } from "../input";
@@ -24,7 +25,8 @@ export function stepBoost(sim:StitchSim,input:Record<BodyId,InputState>,events:S
   if(onHelmet && rider.vel.y<0 && events.some(e=>e.type==="jumped"&&e.body==="stitch")){
     // Movement already consumed the jump buffer. Add only a vertical impulse;
     // next tick's sweep resolves any ceiling or platform overhead.
-    rider.vel.y=-sim.movement.jumpVel*1.24;
+    rider.vel.y=-sim.movement.jumpVel*(input.stitch.jumpHeld?1.34:1.24);
+    trick(rider,"rocket",events);
     rider.bounceTicks=20;
     events.push({type:"springBounced",body:"stitch",at:bodyCenter(base)});
     return;

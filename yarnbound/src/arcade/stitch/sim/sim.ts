@@ -1,4 +1,8 @@
+import {TeamPlay} from "./actor/team";
+import { patternEffects } from "./world/patterns";
+import { makeWonders, stepWonders, hashWonders, wonderPlatforms, wonderHandle } from "./world/wonders";
 import {duet} from "./world/duets";
+import { FLOW, launch, rebound, sweetSpot } from "./actor/flow";
 import { stepBoost } from "./actor/boost";
 import { Rng } from "@/arcade/engine/rng";
 import {
@@ -133,6 +137,9 @@ export interface SimSnapshot {
 export class StitchSim {
   tick = 0;
   readonly level: ParsedLevel;
+  readonly team=new TeamPlay();
+  readonly patterns:ReturnType<typeof patternEffects>;
+  readonly wonders:ReturnType<typeof makeWonders>;
   readonly bodies: Record<BodyId, KnitBitState>;
   readonly strands: Record<BodyId, YarnStrand>;
   readonly buddy = makeBuddyLine();
@@ -167,6 +174,8 @@ export class StitchSim {
 
   constructor(readonly cfg: SimConfig) {
     this.level = parseLevel(cfg.level);
+    this.patterns=patternEffects(cfg.seed);
+    this.wonders=makeWonders(cfg.level);
     this.sliders = cfg.sliders;
     this.mc = equip(applySliders(cfg.movement, cfg.sliders),cfg.badge);
     this.rng = new Rng(`stitch:${cfg.seed}`);
@@ -238,6 +247,10 @@ export class StitchSim {
     this.takenButtons=new Set(d.buttons); this.buttons=d.buttons.length;
     this.takenSpools=new Set(d.spools); this.circuitsClosed=new Set(d.circuits);
     this.discoveries=new Set(d.discoveries);
+    if(this.wonders){
+      this.wonders.mastery=d.interactions.includes("wonder-mastery");
+      this.wonders.discovery=d.interactions.includes("wonder-discovery");
+    }
     this.stats={...d.stats,bestChain:d.stats.bestChain??0}; this.interactions=new Set(d.interactions);
     if (this.cfg.level.encounter) this.encounter = makeEncounter(this.cfg.level.encounter, d.encounterHits ?? 0);
     for (const id of this.present) { this.respawn(id); Object.assign(this.strands[id],makeStrand(id)); }
@@ -256,6 +269,9 @@ export class StitchSim {
       if(ride)this.platforms.push(platformAt(ride.platform,this.tick));
     }
     this.cycles=(this.cfg.level.cycles??[]).map(c=>cycleAt(c,this.tick));
+    if(this.wonders)this.platforms.push(...wonderPlatforms(this.wonders));
+    this.team.platforms(this.platforms);
+    this.patterns?.platforms(this,this.platforms);
     this.level.map.platforms=this.platforms;
   }
 
@@ -302,6 +318,7 @@ export class StitchSim {
         this.respawn(id);
         events.push({ type: "respawned", body: id });
       }
+      this.team.reset();
       Object.assign(this.buddy, makeBuddyLine());
       if (this.encounter) this.encounter = makeEncounter(this.encounter, this.encounter.hits);
       this.chains = { stitch: 0, circuit: 0 };
@@ -309,6 +326,12 @@ export class StitchSim {
       return events;
     }
 
+    const grounded={stitch:this.bodies.stitch.grounded,circuit:this.bodies.circuit.grounded};
+    const perfect={
+      stitch:this.cfg.level.yarnbound&&sweetSpot(this.bodies.stitch,this.strands.stitch,this.mc),
+      circuit:this.cfg.level.yarnbound&&sweetSpot(this.bodies.circuit,this.strands.circuit,this.mc),
+    };
+    const riding=this.team.bridge?this.present.filter(id=>this.bodies[id].supportId==='team-line'):[];
     const onHelmet=this.bodies.stitch.supportId==="circuit-helmet";
     const facing = { stitch: this.bodies.stitch.facing, circuit: this.bodies.circuit.facing };
     // ── 1-3. timers + movement per present body ──
@@ -346,7 +369,11 @@ export class StitchSim {
       }
     }
 
-    if(this.cfg.level.yarnbound)stepBoost(this,input,events,onHelmet);
+    if(this.cfg.level.yarnbound){
+      stepBoost(this,input,events,onHelmet);
+    this.patterns?.launch(this,events,onHelmet);
+      for(const id of this.present)rebound(this,id,input[id],events);
+    }
     // ── 4. yarn: fire / release intents, then strand physics ──
     const beforeYarn = this.cfg.level.yarnbound
       ? { stitch: bodyBox(this.bodies.stitch), circuit: bodyBox(this.bodies.circuit) }
@@ -372,7 +399,7 @@ export class StitchSim {
         const attached = s.phase === "latched" && (s.attach.kind === "pin" ||
           (s.attach.kind === "fabric" && s.attach.expiresTick > this.tick));
         const airborne = k.life === "alive" && !k.grounded && !k.dropTicks && !inp.crouch;
-        const remaining = s.phase === "retracting" && !inp.yarnPressed ? k.slingTicks ?? 0 : 0;
+        const remaining = (s.phase === "retracting" || s.phase === "idle" && this.patterns?.ids.includes(5)) && !inp.yarnPressed ? k.slingTicks ?? 0 : 0;
         const jumping = events.some(e => e.type === "jumped" && e.body === id);
         // Reversing the controls cancels a launch. A pendulum swinging
         // back while the player keeps holding forward does not.
@@ -391,6 +418,8 @@ export class StitchSim {
       }
 
       if (wantsRelease) {
+        if(this.cfg.level.yarnbound)this.team.armRelay(this,id);
+        if(this.cfg.level.yarnbound)launch(this,id,input,events,!!perfect[id],grounded[id]);
         events.push(...releaseStrand(s));
       } else if (wantsFire && s.phase === "idle" && k.latchCooldown === 0) {
         const aim =
@@ -411,7 +440,7 @@ export class StitchSim {
       const occupied: (BodyId | null)[] = this.encounter && this.encounter.phase !== "mended"
         ? padOccupants(this.encounter, this.bodies, this.present) : [];
       const buddyInput = { ...input };
-      for (const id of this.present) if (occupied.includes(id)) buddyInput[id] = { ...input[id], pullHeld: false };
+      for (const id of this.present) if (occupied.includes(id)||wonderHandle(this,id)) buddyInput[id] = { ...input[id], pullHeld: false };
       // The policy decides one tick ahead. Stale haul intent must never move
       // a player who has already landed. Keep automatic catches in the shared
       // solver, and preserve both raw handle inputs for the encounter below.
@@ -432,6 +461,7 @@ export class StitchSim {
           lifted.vel.y = Math.min(lifted.vel.y, -this.mc.jumpVel * 0.45);
           lifted.bounceTicks = Math.max(lifted.bounceTicks, 10);
         }
+        if(lifted.life==="alive")lifted.catchTicks=FLOW.catchTicks;
         this.stats.assists++;
         this.interactions.add("buddy-catch");
         events.push({ type: "buddyCaught", body: caught, by: this.buddy.catcher });
@@ -453,20 +483,28 @@ export class StitchSim {
       k.grounded = hit.grounded && k.vel.y >= 0;
     }
 
+    this.team.step(this,input,events,riding);
+    if(this.wonders){
+      stepWonders(this,input,events);
+      if(this.wonders.mastery)this.interactions.add("wonder-mastery");
+      if(this.wonders.discovery)this.interactions.add("wonder-discovery");
+    }
     // ── 5. enemies + strand hazards ──
     this.stepMoths(events);
     this.stepCrabs(events);
     if (this.encounter) {
-      stepEncounter(this.encounter, this.bodies, this.present, input, events);
+      stepEncounter(this.encounter, this.bodies, this.present, input, events, this.strands);
       if (this.encounter.tugging) this.interactions.add("duet-pull");
-      if (events.some(e=>e.type==="encounterHit")) this.interactions.add("tanglekeeper-stomp");
+      if (events.some(e=>e.type==="encounterHit")) this.interactions.add(this.encounter.id==="tanglekeeper"?"tanglekeeper-stomp":this.encounter.id+"-mend");
     }
     this.strandHazards(events);
 
     // ── 6. death & the save window ──
     this.lifeAndDeath(events);
+    if(events.some(e=>e.type==="respawned"))this.team.reset();
 
     // ── 7. world logic ──
+    this.patterns?.step(this,events,this.takenButtons);
     this.worldLogic(events);
 
     for (const id of this.present) {
@@ -982,6 +1020,9 @@ export class StitchSim {
       f.add(s.phase === "idle" ? 0 : s.phase === "flying" ? 1 : s.phase === "latched" ? 2 : 3);
       f.add(s.restLen);
       if (k.slingTicks) { f.add(k.slingTicks); f.add(k.facing); }
+      if (k.flowTicks||k.catchTicks||k.scrambleTicks) {
+        f.add(k.flowTicks??0); f.add(k.catchTicks??0); f.add(k.scrambleTicks??0);
+      }
     }
     for (const m of this.moths) {
       f.add(m.pos.x);
@@ -1002,7 +1043,7 @@ export class StitchSim {
       for (const id of this.present) { f.add(this.chains[id]); for (const enemy of this.chainEnemies[id]) f.add(enemy); }
       for (const c of this.crabs) { f.add(c.timer ?? 0); f.add(c.intent === "warning" ? 1 : c.intent === "dash" ? 2 : c.intent === "rest" ? 3 : 0); }
       for (const m of this.moths) f.add(m.warning ?? 0);
-      if (this.encounter) { const e=this.encounter; f.add(e.hits); f.add(e.beat); f.add(e.misses); f.add(e.charge); f.add(e.timer); f.add(["sleeping","warning","sweep","rest","open","mending","mended"].indexOf(e.phase)); }
+      if (this.encounter) { const e=this.encounter; if(e.id==="bobbin-baron")f.add(Number(e.tugging)); f.add(e.hits); f.add(e.beat); f.add(e.misses); f.add(e.charge); f.add(e.timer); f.add(["sleeping","warning","sweep","rest","open","mending","mended"].indexOf(e.phase)); }
       if(this.threadFound)f.add(731);
       for(const d of this.cfg.level.discoveries??[])f.add(this.discoveries.has(d.id)?1:0);
       for(const id of [...this.circuitsClosed].sort())f.add(id.charCodeAt(0));
@@ -1015,6 +1056,9 @@ export class StitchSim {
       f.add(this.buddy.catcher === "stitch" ? 1 : this.buddy.catcher === "circuit" ? 2 : 0);
       f.add(this.stats.assists);
     }
+    if(this.wonders)hashWonders(this.wonders,f);
+    this.team.hash(f);
+    this.patterns?.hash(f);
     return f.value();
   }
 

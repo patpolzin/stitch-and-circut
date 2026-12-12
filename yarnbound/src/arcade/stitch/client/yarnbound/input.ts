@@ -1,3 +1,4 @@
+import { wonderHandle } from "../../sim/world/wonders";
 import { emptyInput, type InputState } from "../../sim/input";
 import type { StitchSim } from "../../sim/sim";
 import { other, type BodyId } from "../../sim/types";
@@ -25,8 +26,9 @@ export class ButtonState {
 export function onHandle(sim: StitchSim, id: BodyId): boolean {
   const def = sim.cfg.level.encounter;
   if (!def || !padOccupants(def, sim.bodies, sim.present).includes(id)) return false;
+  if (def.id === "unraveller" && sim.strands[id].phase === "latched") return false;
   const phase = sim.snapshot().encounter?.phase;
-  return phase !== "mended" && phase !== "open";
+  return phase !== "mended" && (phase !== "open" || def.id === "bobbin-baron");
 }
 
 const canUseYarn=(sim:StitchSim,id:BodyId)=>{
@@ -39,16 +41,44 @@ export function autoTarget(sim:StitchSim,id:BodyId,tow=false):Vec2|null{
   const k=sim.bodies[id],from=bodyCenter(k),other=sim.bodies[id==="stitch"?"circuit":"stitch"];
   const reach=sim.movement.yarnMaxLenTiles*16;
   if(tow)return (other.life==="alive"||other.life==="doomed")&&buddyPath(from,bodyCenter(other),sim.level.map).length?bodyCenter(other):null;
-  if (!canUseYarn(sim,id)||k.latchCooldown>0||sim.strands[id].phase!=="idle"||onHandle(sim,id))return null;
+  if (!canUseYarn(sim,id)||k.latchCooldown>0||sim.strands[id].phase!=="idle"||onHandle(sim,id)||wonderHandle(sim,id))return null;
+  // Circuit can offer the next anchor while Stitch is airborne. Only a
+  // fresh press uses it. It must be ahead, visible, and inside normal reach.
+  const relay=sim.strands[id==="stitch"?"circuit":"stitch"];
+  const armed=sim.team[id].relay;
+  const ahead=k.grounded ? -1 : armed>=0 ? armed :
+    relay.phase==="latched"&&relay.attach.kind==="pin" ? relay.attach.pinId : -1;
   let best:Vec2|null=null,score=Infinity;
   for(const p of sim.level.pins){
     const d=dist(from,p.pos);if(d>reach||p.pos.y>from.y+24||!clearYarnShot(sim.level.map,from,p.pos))continue;
+    if(p.id===ahead&&(p.pos.x-from.x)*k.facing>12)return p.pos;
     const cost=d+((p.pos.x-from.x)*k.facing< -12?65:0);
     if(cost<score){score=cost;best=p.pos;}
   }
   return best;
 }
 
+// Up to five ticks of early intent. Predict only a ring on the current
+// trajectory, and re-check actual line of sight and reach before firing.
+const APPROACH_TICKS=5;
+export function approachingRing(sim:StitchSim,id:BodyId):Vec2|null{
+  const k=sim.bodies[id];
+  if(!canUseYarn(sim,id)||k.life!=="alive"||sim.strands[id].phase!=="idle"||
+     k.latchCooldown>APPROACH_TICKS||onHandle(sim,id)||wonderHandle(sim,id))return null;
+  const here=bodyCenter(k),limit=sim.movement.yarnMaxLenTiles*16;
+  const later={x:here.x+k.vel.x*APPROACH_TICKS/60,
+    y:here.y+(k.grounded?0:k.vel.y*APPROACH_TICKS/60)};
+  let best:Vec2|null=null, min=Infinity;
+  for(const {pos} of sim.level.pins){
+    const d=dist(later,pos);
+    if(d>limit||d>=min||pos.y>here.y+24||d>=dist(here,pos)||
+        (pos.x-here.x)*k.facing< -12||!clearYarnShot(sim.level.map,here,pos))continue;
+    min=d;best=pos;
+  }
+  return best;
+}
+
+type Intent={kind:"team"}|{kind:"approach"|"relay";point:Vec2;expires:number;facing:number};
 type YarnGesture = { kind: "handle" | "ring" | "unhook"; ticks: number; attachedAtPress: boolean };
 const REEL_DELAY = 12;
 
@@ -58,6 +88,7 @@ export class AdventureActions {
   contextual=false;
   toggleYarn=false;
   togglePull=false;
+  private intent:Partial<Record<BodyId,Intent>>={};
   private gestureBySeat: Partial<Record<BodyId, YarnGesture>> = {};
   private pullToggled={stitch:false,circuit:false};
   private yarnTicks={stitch:0,circuit:0};
@@ -66,11 +97,11 @@ export class AdventureActions {
   pullRequested(id:BodyId){const a=(id==="circuit"?"p2":"")+"tow";return this.gestureBySeat[id]?.kind==="handle"||(this.togglePull?this.pullToggled[id]:this.state.is(a)||this.state.pressed.has(a));}
   cancelAction(action:Action){
     if(action==="tow")this.pullToggled.stitch=false;
-    if(action==="yarn"){this.activeYarn.stitch=false;delete this.gestureBySeat.stitch;}
+    if(action==="yarn"){this.activeYarn.stitch=false;delete this.gestureBySeat.stitch;delete this.intent.stitch;}
   }
   resetActions(){
     this.state.clear();this.yarnTicks={stitch:0,circuit:0};
-    this.gestureBySeat={};
+    this.gestureBySeat={};this.intent={};
     this.pullToggled={stitch:false,circuit:false};
     this.startedLatched={stitch:false,circuit:false};this.activeYarn={stitch:false,circuit:false};
   }
@@ -80,7 +111,8 @@ export class AdventureActions {
     const phase = sim.strands[id].phase;
     const down = this.state.pressed.has(key);
     const up = this.state.released.has(key);
-    const onPad = onHandle(sim, id);
+    const onPad = onHandle(sim, id)||wonderHandle(sim,id);
+    const winch=sim.cfg.level.encounter?.id==="bobbin-baron"&&onPad;
     const body = sim.bodies[id];
     const friend = other(id);
     // The buddy solver checks path and reach again after movement. Never
@@ -88,6 +120,33 @@ export class AdventureActions {
     if (!onPad && body.life === "alive" && body.grounded && !input.jumpPressed &&
         sim.buddy.connected && needsBuddyCatch(sim.bodies[friend], body, sim.strands[friend], sim.level.map)) {
       input.pullHeld = true;
+    }
+    if(down)delete this.intent[id];
+    const pending=this.intent[id];
+    if(pending){
+      const held=this.state.is(key);
+      const waiting=pending.kind==="relay"&&phase==="retracting";
+      if(onPad||(!waiting&&phase!=="idle")||body.life!=="alive"||
+         (pending.kind==="relay"&&(body.grounded||sim.team[id].relay<0))){
+        delete this.intent[id];
+      }else if(pending.kind==="team"){
+        if(up){input.teamReleased=true;delete this.intent[id];}
+        else if(held)input.teamHeld=true;
+        else delete this.intent[id];
+      }else if(sim.tick>pending.expires||body.facing!==pending.facing||
+        input.axisX*pending.facing<0||!clearYarnShot(sim.level.map,bodyCenter(body),pending.point)){
+        delete this.intent[id];
+      }else if(autoTarget(sim,id)===pending.point){
+        delete this.intent[id];
+        const from=bodyCenter(body);
+        input.yarnPressed=true;
+        input.aimX=pending.point.x-from.x;input.aimY=pending.point.y-from.y;
+        if(held||this.toggleYarn){
+          input.yarnHeld=true;
+          this.gestureBySeat[id]={kind:"ring",ticks:1,attachedAtPress:false};
+        }
+      }
+      return;
     }
     let gesture = this.gestureBySeat[id];
     if (gesture && (!canUseYarn(sim,id) ||
@@ -106,15 +165,34 @@ export class AdventureActions {
     }
     if (down) {
       if (this.toggleYarn && gesture) {
+        if(winch&&gesture.kind==="handle")input.teamReleased=true;
         input.yarnPressed = gesture.kind === "ring" && phase === "latched";
         if (phase === "flying") gesture.kind = "unhook";
         else delete this.gestureBySeat[id];
         return;
       }
       if (!canUseYarn(sim,id)) return;
+      // A deliberate second press may arrive while the old line is
+      // retracting. Queue only that specific partner pin, stopping on
+      // a turn, obstruction or landing. Letting go alone never recasts.
+      if (!onPad && phase==="retracting" && sim.team[id].relay>=0) {
+        const relay=sim.level.pins.find(p=>p.id===sim.team[id].relay);
+        if(relay)this.intent[id]={kind:"relay",point:relay.pos,facing:body.facing,
+          expires:sim.tick+sim.strands[id].retractTicks};
+        return;
+      }
       if (!onPad && phase === "idle") {
         const target = autoTarget(sim, id);
-        if (!target || body.latchCooldown > 0) return;
+        if (!target){
+          const point=approachingRing(sim,id);
+          if(point){
+            this.intent[id]={kind:"approach",point,expires:sim.tick+APPROACH_TICKS,facing:body.facing};
+          }else if(body.life==="alive"&&this.state.is(key)){
+            this.intent[id]={kind:"team"};
+            input.teamHeld=true;
+          }
+          return;
+        }
         const from = bodyCenter(body);
         input.yarnPressed = true;
         input.aimX = target.x - from.x;
@@ -125,6 +203,7 @@ export class AdventureActions {
     }
     if (!gesture) return;
     if (!this.toggleYarn && up) {
+      if(winch&&gesture.kind==="handle")input.teamReleased=true;
       // A brief first tap parks the latch. Lifting after reeling or
       // tapping a parked latch lets go. A canceled pointer never comes here.
       if (gesture.kind === "ring" && phase === "latched" &&
@@ -137,7 +216,12 @@ export class AdventureActions {
       return;
     }
     input.yarnHeld = true;
-    if (++gesture.ticks >= REEL_DELAY && phase === "latched") input.reel = 1;
+    if (++gesture.ticks >= REEL_DELAY && phase === "latched") {
+      // The Unraveller lifts a parked line. A toggle user needs that
+      // length to ride the ascent without another sustained hold.
+      if(this.toggleYarn && sim.cfg.level.encounter?.id==="unraveller" && sim.snapshot().encounter?.phase==="open")return;
+      input.reel = 1;
+    }
   }
   sample(sim:StitchSim,id:BodyId):InputState{
     const pre=id==="circuit"?"p2":"",b=this.state,inp=emptyInput(sim.tick+1),st=sim.strands[id];
