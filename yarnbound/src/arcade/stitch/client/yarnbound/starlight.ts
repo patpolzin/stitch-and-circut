@@ -12,6 +12,7 @@ export async function starlight(view:AdventureRenderer){
     sharedTicker:false,antialias:false,autoDensity:false,resolution:1,eventMode:"none"});
   canvas.setAttribute("aria-hidden","true");
   canvas.className="yb-lights";
+  canvas.hidden=true;
   view.canvas.after(canvas);
   const tile=document.createElement("canvas");
   tile.width=tile.height=48;
@@ -27,10 +28,12 @@ export async function starlight(view:AdventureRenderer){
     const star=new Sprite(light);star.anchor.set(.5);star.blendMode="add";
     app.stage.addChild(star);return star;
   });
+  // Compile the sprite pipeline before the first requested play frame.
+  app.render();
   let previous=-1;
   return {
     draw(sim:StitchSim,theme:Course["theme"],enabled:boolean){
-      canvas.hidden=!enabled;
+      if(canvas.hidden===enabled)canvas.hidden=!enabled;
       if(!enabled||previous===sim.tick)return;
       previous=sim.tick;
       const {width:w,height:h,left,top}=view.canvas.getBoundingClientRect();

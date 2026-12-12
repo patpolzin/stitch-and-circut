@@ -52,6 +52,7 @@ async function runFirst(page, cdp, bonus) {
     const snapshot = await read(page, until - tick);
     await cdp.send("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
     assert.equal(snapshot.tick, until);
+    if(until===671)assert.equal(snapshot.weave.bonusReady,bonus);
     tick = until;
   }
   const result = await read(page, 120);

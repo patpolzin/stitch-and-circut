@@ -256,12 +256,15 @@ export class Scenery {
   private far=layer(SKY);
   private near=layer();
   private room="";
-  draw(c:Canvas,id:string,w:number,h:number,travel:number){
+  prepare(id:string){
     if(id!==this.room){
       this.room=id;
       this.far.clearRect(0,0,SKY,H);this.near.clearRect(0,0,W,H);
       sky(this.far,id);foreground(this.near,id);
     }
+  }
+  draw(c:Canvas,id:string,w:number,h:number,travel:number){
+    this.prepare(id);
     const ratio=h/H;
     const strip=(source:Canvas,speed:number,opacity:number)=>{
       c.globalAlpha=opacity;

@@ -57,6 +57,15 @@ export function task(run:WeaveRun):{id:"secret"|"thread"|"gold"|"chain"|"sling";
   return roll%2?{id:"sling",text:"Land a ring swing",bonus:500}:
     {id:"chain",text:"Link four moves",bonus:550};
 }
+export function goalMet(run:WeaveRun,flair:FlourishSummary,spools:number,sky:boolean,secret:boolean){
+  switch(task(run).id){
+    case "gold": return spools>=2;
+    case "thread": return sky;
+    case "secret": return secret;
+    case "sling": return flair.swings>0;
+    case "chain": return flair.best>=(run.leg===1?3:4);
+  }
+}
 export function total(run:WeaveRun,flair:FlourishSummary,buttons:number){
   return run.score+flair.points+5*buttons;
 }
@@ -66,8 +75,7 @@ export function total(run:WeaveRun,flair:FlourishSummary,buttons:number){
 export function settle(book:WeaveBook,run:WeaveRun,courseId:string,won:boolean,stats:RunStats,
                        flair:FlourishSummary,sky:boolean,secret:boolean){
   const target=task(run);
-  const hit=won&&({gold:(stats.spools??0)>=2,thread:sky,secret,sling:flair.swings>=1,
-    chain:flair.best>=(run.leg===1?3:4)})[target.id];
+  const hit=won&&goalMet(run,flair,stats.spools??0,sky,secret);
   const score=total(run,flair,stats.buttons)+(won?500:0)+(hit?target.bonus:0);
   const bestChain=Math.max(run.bestChain,flair.best),stars=run.stars+Number(hit);
   const best=score>(book.records[0]?.score??0);

@@ -1,4 +1,4 @@
-import {beginWeave,freshSeed,validSeed,task,settle,weavePage,legPage,total,type WeaveRun} from "./weave";
+import {beginWeave,freshSeed,validSeed,task,goalMet,settle,weavePage,legPage,total,type WeaveRun} from "./weave";
 import {legSeed,endlessCourse} from "../../levels/endless";
 import {cover,homePage,symbol} from "./home";
 import {mapPage} from "./map";
@@ -63,6 +63,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   let runActive=false,resumedRun=false,runSeed=opts.seed??"yarnbound-2026",runCoop=progress.preferences.coop;
   let captionUntil=0,captionPriority=0;
   let index=0,state:"menu"|"playing"|"pause"|"map"|"result"="menu",lastState="menu";
+  let bonusReady=false;
   let weave:WeaveRun=beginWeave("YARN");
   let nextStretch:WeaveRun|null=null;
   let settled:{score:number;bestChain:number;stars:number}|null=null;
@@ -173,7 +174,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     residents=neighbors(progress);
     renderer.outfit=appearance(progress.wardrobe);
     director=new Director();audio.phrase="build";
-    journey=new Journey();flourish=new Flourish();tally.hidden=true;index=n;toastUntil=0;toastPriority=0;retries=0;lastSign=-1;lastCheckpoint=-1;resultShown=false;lastReport=null;mode=progress.preferences.waitAtStart&&!runCoop?"hold":"follow";
+    bonusReady=false;journey=new Journey();flourish=new Flourish();tally.hidden=true;index=n;toastUntil=0;toastPriority=0;retries=0;lastSign=-1;lastCheckpoint=-1;resultShown=false;lastReport=null;mode=progress.preferences.waitAtStart&&!runCoop?"hold":"follow";
     const course=currentCourse();
     sim=new StitchSim({aiPartner:!runCoop,level:course.level,movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS,agentMode:mode,reduceFlashing:progress.preferences.reduced},seed:runSeed,bodies:["stitch","circuit"],startThreads:special?1:5,singleLife:special==="endless",badge:special||room||opts.cabinet?"none":progress.preferences.badge,checkpointRetries:!!opts.cabinet||!!room||!special&&(index<0||!progress.preferences.challenge)});
     brain=new AgentBrain({id:"circuit",seed:runSeed,graph:buildPlatformGraph(sim.level,sim.movement),mc:sim.movement});
@@ -209,6 +210,12 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     overlay.innerHTML=homePage(label,suspended?COURSES[suspended.course].level.name:"",roomsEnabled(),progress.preferences.coop);
     drawCover=cover($<HTMLCanvasElement>(".yb-hero canvas"),renderer.outfit);
     drawCover(0);
+    const waiting=drawCover;
+    const warm=()=>{
+      if(!disposed&&waiting===drawCover)renderer.prepare(COURSES[suspended?.course??(next?COURSES.indexOf(next):0)]);
+    };
+    if(window.requestIdleCallback)window.requestIdleCallback(warm);
+    else requestAnimationFrame(warm);
   }
   function showWeave(seed?:string){
     saveSuspend();refresh();state="map";syncState();
@@ -300,7 +307,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     overlay.innerHTML=`<section class="yb-panel pause-sheet" role="dialog" aria-modal="true" aria-label="Game paused">
       <div class="yb-kicker">${title.toUpperCase()}</div>
       <h2>${escape(currentCourse().level.name)}</h2>
-      <p>${goal?goal.text+" · +"+goal.bonus:runCoop?"Playing together":special?"Solo with Circuit":"Tap Circuit to wait. Swipe from Circuit to send them ahead."}</p>
+      <p>${goal?goal.text+(bonusReady?" ✓":"")+" · +"+goal.bonus:runCoop?"Playing together":special?"Solo with Circuit":"Tap Circuit to wait. Swipe from Circuit to send them ahead."}</p>
       <button class="yb-primary" data-ui="resume">Keep going <span>→</span></button>
       <div class="seam-actions">
         <button class="yb-secondary" data-ui="map">Map</button>
@@ -352,6 +359,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       ${opts.assetBase&&!opts.cabinet?'<a class="yb-text-button" href="./NOTICE.txt" target="_blank" rel="noopener">Credits &amp; licenses →</a>':""}
       <button class="yb-primary" data-ui="${wasPlaying?'pause-options-back':'title'}">All set <span>✓</span></button></section>`;
   }
+  let spoolState="";
   function updateHud(){
     const s=sim.snapshot();$("[data-hud=buttons]").textContent=String(s.buttons);
     const encounter=s.encounter;
@@ -364,12 +372,27 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       $<HTMLProgressElement>("[data-hud=tug]").max=TUG_TICKS;
       $("[data-hud=spools]").hidden=true;
     }else $("[data-hud=spools]").hidden=false;
-    const spoolMarkup=[0,1,2].map(n=>`<span class="${s.spoolsTaken.includes(n)?'collected':progress.courses[currentCourse().level.id]?.spoolIds?.includes(n)?'banked':''}" aria-label="Spool ${n+1}: ${s.spoolsTaken.includes(n)?'collected this run':progress.courses[currentCourse().level.id]?.spoolIds?.includes(n)?'in your collection':'missing'}">${icon("spool")}</span>`).join('');
-    if($("[data-hud=spools]").innerHTML!==spoolMarkup)$("[data-hud=spools]").innerHTML=spoolMarkup;
+    const banked=progress.courses[currentCourse().level.id]?.spoolIds;
+    const states=[0,1,2].map(n=>s.spoolsTaken.includes(n)?"collected":banked?.includes(n)?"banked":"");
+    if(spoolState!==states.join("|")){
+      spoolState=states.join("|");
+      $("[data-hud=spools]").innerHTML=states.map((state,n)=>
+        `<span class="${state}" aria-label="Spool ${n+1}: ${state==="collected"?"collected this run":state?"in your collection":"missing"}">${icon("spool")}</span>`).join("");
+    }
     $("[data-hud=time]").textContent=time(sim.tick*1000/60);
     $("[data-hud=retry]").textContent=sim.cfg.checkpointRetries?`${retries} re-stitch${retries===1?'':'es'}`:`${s.threads} life-threads`;
     if(special==="endless"){
-      $("[data-hud=retry]").textContent=total(weave,flourish.summary(),s.buttons).toLocaleString("en-US")+" pts";
+      const style=flourish.summary();
+      if(!bonusReady&&goalMet(weave,style,s.spoolsTaken.length,sim.threadFound,s.discoveries.includes("pocket"))){
+        bonusReady=true;
+        if(state==="playing"){
+          const goal=task(weave);
+          const cheer={sling:"Look at you fly!",gold:"Two shiny souvenirs!",thread:"We caught a star!",secret:"Our little hideout!",chain:"We’re on a roll!"};
+          announce("Circuit · "+cheer[goal.id]+" +"+goal.bonus+" at the loom",2.4,3);
+          audio.play({type:"threadRefilled",threads:1},packById("stockinette"));
+        }
+      }
+      $("[data-hud=retry]").textContent=(bonusReady?"✓ ":"")+total(weave,style,s.buttons).toLocaleString("en-US")+" pts";
     }
     $("[data-hud=mode]").textContent=runCoop?'Player 2':({follow:'Following',lead:'Leading',hold:'Holding',save:'Rescuing',mimic:'Mirroring'}[mode]);
     const st=sim.strands[renderer.localSeat];
@@ -396,7 +419,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     const highlights=()=>{
       const gain=progress.wardrobe.buttons-purse,style=flourish.summary();
       const items=[style.points?style.points+" style pts":"",style.best>1?"×"+style.best+" chain":"",
-        stats.saves?stats.saves+" "+(stats.saves===1?"rescue":"rescues"):"",gain>0?"+"+gain+" wardrobe buttons":""].filter(Boolean);
+        journey.catches.length?journey.catches.length+" "+(journey.catches.length===1?"catch":"catches"):"",gain>0?"+"+gain+" wardrobe buttons":""].filter(Boolean);
       return items.length?`<div class="weave-bonus">${items.join(" · ")}</div>`:"";
     };
     if(index===-2){
@@ -485,7 +508,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       if(e.type==="stompChain"&&e.count>1)announce(`${e.body==="stitch"?"Stitch":"Circuit"} · ${e.count}-stomp chain! Keep the bounce going.`,2,2);
       if(e.type==="encounterHit")announce(e.hits===3?"Three knots mended. Head to the home loom together!":`${e.hits} / 3 knots mended. Back to the two handles.`,3,3);
       if(e.type==="unraveled")retries++;
-      if(e.type==="buddyCaught"){if(runCoop||e.body==="circuit")announce(e.body==="circuit"?"Got you, Circuit! Keep moving together.":"Circuit’s got you! Steer toward solid ground.",2.5);audio.play({type:"saved",body:e.body,by:e.by},pack);}
+      if(e.type==="buddyCaught"){if(runCoop||special==="endless"||e.body==="circuit")announce(e.body==="circuit"?"Got you, Circuit! Keep moving together.":"Circuit’s got you! Steer toward solid ground.",2.5);audio.play({type:"saved",body:e.body,by:e.by},pack);}
       if(e.type==="saved")announce(e.by==="self"?"Caught the thread. Nice save!":"That’s what friends are for. Saved!",2.5);
       if(e.type==="spoolTaken"){announce(`${sim.snapshot().spoolsTaken.length} / 3 golden spools. A little treasure!`,2.5);audio.play({type:'threadRefilled',threads:1},pack);}
       if(e.type==="springBounced")audio.play({type:'jumped',body:e.body},pack);
@@ -526,7 +549,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   }
   let manual=false,fraction=0;
   const describe=()=>JSON.stringify({
-    weave:special==="endless"?{...weave,...(sim.outcome&&settled?settled:{score:total(weave,flourish.summary(),sim.snapshot().buttons)}),task:task(weave)}:null,
+    weave:special==="endless"?{...weave,bonusReady,...(sim.outcome&&settled?settled:{score:total(weave,flourish.summary(),sim.snapshot().buttons)}),task:task(weave)}:null,
     tier:progress.preferences.lowPower?30:60,matchId:log.lastId,seat:renderer.localSeat,online:!!room,runKind:special,first,attempts:progress.attempts,circuitScreen:renderer.toClient(bodyCenter(sim.bodies.circuit)),state,course:currentCourse().level.name,index,seed:runSeed,tick:sim.tick,
     coordinates:"world pixels from top left, +x right +y down, 60 Hz",
     bodies:sim.bodies,strands:sim.strands,buddy:sim.buddy,aim:autoTarget(sim,renderer.localSeat),

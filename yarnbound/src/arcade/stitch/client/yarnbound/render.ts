@@ -81,12 +81,20 @@ export class AdventureRenderer {
     const r=this.canvas.getBoundingClientRect();
     return {x:this.worldX+(point.x-r.left)/this.scale,y:this.worldY+(point.y-r.top)/this.scale};
   }
+  prepare(course:Course){
+    const scene=course.number;
+    atlasFor(scene,landColors[scene]??PALETTES[course.theme]);
+    this.scenery.prepare(scene);
+  }
   resize(){
     const rect=this.canvas.getBoundingClientRect();
     if(this.w!==rect.width||this.h!==rect.height){this.frameOnEntry=true;this.marker=null;}
     this.w=Math.max(1,rect.width);this.h=Math.max(1,rect.height);
     this.dpr=Math.min(window.devicePixelRatio||1,2);
-    this.canvas.width=Math.round(this.w*this.dpr);this.canvas.height=Math.round(this.h*this.dpr);
+    const width=Math.round(this.w*this.dpr),height=Math.round(this.h*this.dpr);
+    // Assigning even the current size clears the canvas and its drawing state.
+    if(this.canvas.width!==width)this.canvas.width=width;
+    if(this.canvas.height!==height)this.canvas.height=height;
     this.scale=Math.max(1.15,Math.min(3.8,this.h/236));
     if(this.w/this.scale<256)this.scale=this.w/256;
   }
