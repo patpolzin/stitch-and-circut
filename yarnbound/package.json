@@ -9,6 +9,7 @@
     "test:yarnbound:phones": "node scripts/yarnbound-phone.cjs && node scripts/yarnbound-regressions.cjs && node scripts/yarnbound-cabinet.cjs && node scripts/yarnbound-offline.cjs && node scripts/yarnbound-endless.cjs && npm run test:yarnbound:tapestry",
     "test:yarnbound:tapestry": "node scripts/yarnbound-ribbons.cjs && node scripts/yarnbound-tapestry.cjs && node scripts/yarnbound-rush.cjs && node scripts/yarnbound-race.cjs",
     "test:yarnbound:journey": "node scripts/yarnbound-journey.cjs",
+    "test:yarnbound:first-swing": "node scripts/yarnbound-first-swing.cjs",
     "test:yarnbound:rooms": "node --import tsx scripts/test-yarnbound-rooms.ts && node scripts/yarnbound-duo.cjs",
     "test:stitch": "tsx src/arcade/stitch/tests/runAll.ts",
     "test": "npm run check:yarnbound",
