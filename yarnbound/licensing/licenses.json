@@ -13,6 +13,16 @@
     "ismobilejs": "MIT",
     "parse-svg-path": "MIT"
   },
-  "developmentRoom": { "ws": "MIT" },
-  "buildAndTest": { "esbuild": "MIT", "sharp": "Apache-2.0", "playwright": "Apache-2.0" }
+  "developmentRoom": {
+    "ws": "MIT"
+  },
+  "buildAndTest": {
+    "esbuild": "MIT",
+    "sharp": "Apache-2.0",
+    "playwright": "Apache-2.0"
+  },
+  "fonts": {
+    "@fontsource-variable/baloo-2": "OFL-1.1",
+    "@fontsource-variable/nunito": "OFL-1.1"
+  }
 }

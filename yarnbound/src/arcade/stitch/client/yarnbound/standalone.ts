@@ -1,6 +1,11 @@
 import {connectCabinet,isFramed} from "../../../../../packages/cabinet-bridge/src/client";
 import {mountAdventure} from "./game";
 import "./style.css";
+import "./home.css";
+import "./map.css";
+import "./wardrobe.css";
+import "./flourish.css";
+import "./finish.css";
 
 async function launch(root:HTMLElement){
   const assetBase="./stitch-yarnbound/";

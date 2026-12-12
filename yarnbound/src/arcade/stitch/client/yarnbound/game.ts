@@ -1,7 +1,12 @@
+import {beginWeave,freshSeed,validSeed,task,settle,weavePage,legPage,total,type WeaveRun} from "./weave";
+import {legSeed,endlessCourse} from "../../levels/endless";
+import {cover,homePage,symbol} from "./home";
+import {mapPage} from "./map";
+import {Flourish} from "./flourish";
 import { Director } from "./director";
 import {MatchLog} from "./log";
 import {Duo,enabled as roomsEnabled,lobby} from "./room";
-import {appearance,wardrobePage,buyOrWear,reward} from "./wardrobe";
+import {appearance,mountWardrobe,reward} from "./wardrobe";
 import {challengePage,reserve} from "./challenge";
 import {daily,variant,type Modifier} from "./runs";
 import {circlePage,neighbors,patternBook,sampler} from "./circle";
@@ -58,14 +63,17 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   let runActive=false,resumedRun=false,runSeed=opts.seed??"yarnbound-2026",runCoop=progress.preferences.coop;
   let captionUntil=0,captionPriority=0;
   let index=0,state:"menu"|"playing"|"pause"|"map"|"result"="menu",lastState="menu";
-  type RunKind="daily"|"remix"|"trial";
+  let weave:WeaveRun=beginWeave("YARN");
+  let nextStretch:WeaveRun|null=null;
+  let settled:{score:number;bestChain:number;stars:number}|null=null;
+  type RunKind="endless"|"daily"|"remix"|"trial";
   let special:RunKind|null=null,first=false,day="",extra:Modifier|undefined;
   let courseVariant:typeof COURSES[number]|null=null;
   const currentCourse=()=>courseVariant??(index===-2?MENDING_ROOM:index===-1?PLAYGROUND:COURSES[index]);
   let sim:StitchSim,brain:AgentBrain,agentInput:InputState=emptyInput(1);
   let trail:TracePoint[]=[],retries=0,frame=0,last=0,acc=0,disposed=false,hudTick=-1,toastUntil=0,toastText="",toastPriority=0,lastSign=-1;
   let lastCheckpoint=-1,resultShown=false,mode:AgentMode="follow",lastReport:AdventureReport|null=null;
-  root.innerHTML=`<header class="yb-top"><a class="yb-wordmark" href="#" aria-label="Stitch and Circuit title screen"><span class="yb-brandmark">${icon("yarn")}</span><span>stitch <i>&</i> circuit<small>YARNBOUND</small></span></a><div class="yb-top-actions"><span class="yb-course-label">A CUTSTONE ADVENTURE</span><button data-ui="sound" class="yb-icon-btn" aria-label="Toggle sound">${icon("sound")}</button><button data-ui="fullscreen" class="yb-icon-btn" aria-label="Enter fullscreen">${icon("expand")}</button><button data-ui="pause" class="yb-icon-btn yb-pause" aria-label="Pause game">${icon("pause")}</button></div></header>
+  root.innerHTML=`<header class="yb-top"><a class="yb-wordmark" href="#" aria-label="Stitch and Circuit title screen"><span class="yb-brandmark">${icon("yarn")}</span><span>stitch <i>&</i> circuit<small>YARNBOUND</small></span></a><div class="yb-top-actions"><span class="yb-course-label">A CUTSTONE ADVENTURE</span><button data-ui="sound" class="yb-icon-btn" aria-label="Toggle sound">${icon("sound")}</button><button data-ui="fullscreen" class="yb-icon-btn" aria-label="Enter fullscreen">${icon("expand")}</button><button data-ui="options" class="yb-icon-btn yb-home-options" aria-label="Play options">${symbol("options")}</button><button data-ui="pause" class="yb-icon-btn yb-pause" aria-label="Pause game">${icon("pause")}</button></div></header>
     <main class="yb-arena"><canvas class="yb-canvas" aria-label="Stitch and Circuit platforming world"></canvas>
     <div class="yb-hud"><div class="yb-counter">${icon("button")}<b data-hud="buttons">0</b><span class="yb-counter-divider"></span><span class="yb-spools" data-hud="spools"></span></div><div class="yb-clock"><b data-hud="time">0:00</b><span data-hud="retry">0 re-stitches</span></div></div>
     <div class="yb-course-ribbon"><span data-hud="number">01</span><b data-hud="name">Buttonwood Meadow</b></div>
@@ -73,7 +81,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     <div class="yb-caption" role="status" aria-live="polite" hidden></div>
     <div class="yb-state-cue" data-hud="state" hidden></div>
     <div class="yb-encounter" data-hud="encounter" hidden><b data-hud="knots"></b><span data-hud="encounter-instruction" role="status" aria-live="polite"></span><progress data-hud="tug" max="42" value="0" aria-label="Shell loosening"></progress></div>
-    <div class="yb-overlay"></div>
+    <div class="yb-flourish" hidden></div><div class="yb-overlay"></div>
     <div class="yb-progress-track" aria-hidden="true"><div></div></div></main>
     <footer class="yb-controls"><div class="yb-control-note"><span class="yb-companion"><span class="yb-companion-light"></span><b>Circuit</b><span data-hud="mode">Following</span></span><span class="yb-yarn-hint" data-hud="yarn">Tap Circuit to wait</span></div>
     <div class="yb-control-row"><div class="yb-dpad"><button data-action="left" aria-label="Move left">${icon("left")}</button><button data-action="right" aria-label="Move right">${icon("right")}</button></div><div class="yb-key-hint"><span>Move <kbd>←</kbd> <kbd>→</kbd> &nbsp; Jump <kbd>Space</kbd></span><span>Yarn <kbd>X</kbd></span></div><div class="yb-actions"><button class="yb-yarn" data-action="yarn" aria-label="Tap to attach yarn or release; hold to pull up">${icon("yarn")}<span>YARN</span></button><button class="yb-jump" data-action="jump" aria-label="Jump; hold for a higher jump">${icon("jump")}<span>JUMP</span></button></div></div></footer>`;
@@ -149,6 +157,9 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   }
   let residents=neighbors(progress);
   let journey=new Journey();
+  let flourish=new Flourish();
+  const tally=$(".yb-flourish");
+  let drawCover:ReturnType<typeof cover>|null=null;
   const patterns=()=>patternBook(progress).filter(b=>b.unlocked).length;
   function bank(){
     for(const [id,r] of Object.entries(progress.courses)){
@@ -162,9 +173,9 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     residents=neighbors(progress);
     renderer.outfit=appearance(progress.wardrobe);
     director=new Director();audio.phrase="build";
-    journey=new Journey();index=n;toastUntil=0;toastPriority=0;retries=0;lastSign=-1;lastCheckpoint=-1;resultShown=false;lastReport=null;mode=progress.preferences.waitAtStart&&!runCoop?"hold":"follow";
+    journey=new Journey();flourish=new Flourish();tally.hidden=true;index=n;toastUntil=0;toastPriority=0;retries=0;lastSign=-1;lastCheckpoint=-1;resultShown=false;lastReport=null;mode=progress.preferences.waitAtStart&&!runCoop?"hold":"follow";
     const course=currentCourse();
-    sim=new StitchSim({aiPartner:!runCoop,level:course.level,movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS,agentMode:mode,reduceFlashing:progress.preferences.reduced},seed:runSeed,bodies:["stitch","circuit"],startThreads:special?1:5,badge:special||room||opts.cabinet?"none":progress.preferences.badge,checkpointRetries:!!opts.cabinet||!!room||!special&&(index<0||!progress.preferences.challenge)});
+    sim=new StitchSim({aiPartner:!runCoop,level:course.level,movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS,agentMode:mode,reduceFlashing:progress.preferences.reduced},seed:runSeed,bodies:["stitch","circuit"],startThreads:special?1:5,singleLife:special==="endless",badge:special||room||opts.cabinet?"none":progress.preferences.badge,checkpointRetries:!!opts.cabinet||!!room||!special&&(index<0||!progress.preferences.challenge)});
     brain=new AgentBrain({id:"circuit",seed:runSeed,graph:buildPlatformGraph(sim.level,sim.movement),mc:sim.movement});
     agentInput=emptyInput(1);input.clear();input.togglePull=progress.preferences.togglePull;acc=0;renderer.reset(sim);trail=[[0,sim.bodies.stitch.pos.x,sim.bodies.stitch.pos.y]];root.dataset.theme=course.theme;
     $("[data-hud=name]").textContent=course.level.name;$("[data-hud=number]").textContent=course.number;
@@ -175,18 +186,34 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     gestures.update(sim,state==="playing"&&!runCoop);settings.close();
     audio.music(state==="playing"?currentCourse().theme:null);
     device.pause();
-    root.classList.toggle("is-playing",state==="playing"||state==="pause"||state==="result");
+    drawCover=null;
+    root.dataset.screen=state;
+    root.classList.toggle("is-playing",state==="playing");
     root.classList.toggle("is-menu",state==="menu"||state==="map");
-    overlay.hidden=state==="playing";input.enabled=state==="playing";input.clear();acc=0;
+    overlay.scrollTop=0;overlay.hidden=state==="playing";if(overlay.hidden)overlay.replaceChildren();input.enabled=state==="playing";input.clear();acc=0;
     $("[data-hud=encounter]").hidden=state!=="playing"||!sim.snapshot().encounter;
     root.classList.toggle("left-handed",progress.preferences.leftHanded);root.classList.toggle("hide-timer",!progress.preferences.timer);
     audio.setTension(0);haptics.stop();if(state!=="playing"){toast.classList.remove("visible");$(".yb-caption").hidden=true;$("[data-hud=state]").hidden=true;}
     requestAnimationFrame(()=>{renderer.resize();settings.applyTouch();});
     if(state==="playing")root.focus({preventScroll:true});
-    else requestAnimationFrame(()=>overlay.querySelector<HTMLElement>("button")?.focus({preventScroll:true}));
+    else requestAnimationFrame(()=>{
+      if(root.matches(":focus-within")&&root.matches(":has(:focus-visible)"))
+        overlay.querySelector<HTMLElement>("button")?.focus({preventScroll:true});
+    });
   };
-  function showTitle(){log.end("title");renderer.localSeat="stitch";saveSuspend();runActive=false;special=null;courseVariant=null;state="menu";reset(0);syncState();const count=Object.keys(progress.courses).length;
-    overlay.innerHTML=`<section class="yb-title-screen"><div class="yb-title-eyebrow"><span></span> TWO FRIENDS. ONE THREAD.</div><h1>STITCH<span><i>&</i> CIRCUIT</span></h1><div class="yb-edition">Y A R N B O U N D</div><p>The sky has a tear.<br>Two friends have a spool.</p><div class="yb-title-buttons">${suspended?`<button class="yb-primary" data-ui="resume-saved">Resume ${escape(COURSES[suspended.course].level.name)} <span>↗</span></button>`:""}<button class="${suspended?"yb-secondary":"yb-primary"}" data-ui="play">${count?"Continue adventure":"Let’s get tangled"}<span>↗</span></button><button class="yb-secondary" data-ui="map">Map & daily runs <span>${count}/6</span></button><button class="yb-secondary" data-ui="circle">The Sewing Circle <span>Letters ✿</span></button></div><div class="yb-title-bottom"><span>SOLO + CIRCUIT <i>·</i> LOCAL CO-OP</span>${roomsEnabled()?'<button data-ui="rooms">Pair phones</button>':""}<button data-ui="options">Play options</button><button data-ui="encounter">Meet the Tanglekeeper</button>${opts.onClassic?'<button data-ui="classic">Original workshop</button>':''}</div></section>`;
+  function showTitle(){
+    log.end("title");renderer.localSeat="stitch";saveSuspend();runActive=false;
+    special=null;courseVariant=null;state="menu";refresh();reset(0);syncState();
+    const next=COURSES.find(c=>!progress.courses[c.level.id]);
+    const label=Object.keys(progress.courses).length&&next?next.level.name:"";
+    overlay.innerHTML=homePage(label,suspended?COURSES[suspended.course].level.name:"",roomsEnabled(),progress.preferences.coop);
+    drawCover=cover($<HTMLCanvasElement>(".yb-hero canvas"),renderer.outfit);
+    drawCover(0);
+  }
+  function showWeave(seed?:string){
+    saveSuspend();refresh();state="map";syncState();
+    weave=beginWeave(validSeed(seed)?seed:freshSeed());
+    overlay.innerHTML=weavePage(progress.weave,weave.seed,!!seed);
   }
   const start=(n:number,kind:RunKind|null=null)=>{
     saveSuspend();
@@ -198,12 +225,16 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       save();
       if(!storageAvailable)first=false;
     }
-    runSeed=kind==="daily"?today.seed:kind==="remix"?"remix-"+COURSES[n].level.id:opts.seed??"yarnbound-2026";
+    runSeed=kind==="endless"?legSeed(weave.seed,weave.leg):kind==="daily"?today.seed:kind==="remix"?"remix-"+COURSES[n].level.id:opts.seed??"yarnbound-2026";
     runCoop=!opts.cabinet&&!special&&progress.preferences.coop;
-    courseVariant=kind==="daily"||kind==="remix"?variant(COURSES[n],runSeed,kind,kind==="remix"?extra:undefined):null;
+    courseVariant=kind==="endless"?endlessCourse(weave.seed,weave.leg):kind==="daily"||kind==="remix"?variant(COURSES[n],runSeed,kind,kind==="remix"?extra:undefined):null;
     resumedRun=false;reset(n);runActive=true;
     log.start(runSeed,currentCourse().level.id,runCoop,{runKind:special,modifier:extra,badge:sim.cfg.badge,challenge:!sim.cfg.checkpointRetries,aiPartner:!runCoop,startThreads:sim.cfg.startThreads,checkpointRetries:sim.cfg.checkpointRetries},opts.cabinet?.matchId);
-    state="playing";syncState();saveSuspend();void audio.resume();const greeting=runCoop?"":recall(progress.memory,currentCourse().level.id);announce(greeting?"Circuit · "+greeting:`${currentCourse().number} · ${currentCourse().subtitle}${sim.cfg.badge!=="none"?" · "+BADGES[sim.cfg.badge??"none"].name:""}`,3);};
+    state="playing";syncState();saveSuspend();void audio.resume();
+    if(kind==="endless"){
+      const goal=task(weave);announce(goal.text+" · +"+goal.bonus+" bonus",2.6,1);return;
+    }
+    const greeting=runCoop?"":recall(progress.memory,currentCourse().level.id);announce(greeting?"Circuit · "+greeting:`${currentCourse().number} · ${currentCourse().subtitle}${sim.cfg.badge!=="none"?" · "+BADGES[sim.cfg.badge??"none"].name:""}`,3);};
   function resumeSaved(){
     const saved=suspended;if(!saved)return;
     courseVariant=null;special=null;runSeed=saved.seed;runCoop=saved.coop;progress.preferences.coop=saved.coop;progress.preferences.challenge=saved.challenge;progress.preferences.badge=saved.badge??"none";reset(saved.course);
@@ -265,13 +296,14 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       return;
     }
     overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Game paused"><div class="yb-kicker">TAKE A BREATHER</div><h2>Thread held.</h2><p>Your adventure will be right here.</p><button class="yb-primary" data-ui="resume">Keep going <span>↗</span></button><button class="yb-secondary" data-ui="map">Patchwork map</button><button class="yb-secondary" data-ui="checkpoint" ${special?"hidden":""}>Retry from checkpoint</button><button class="yb-text-button" data-ui="retry">Restart whole course</button><button class="yb-text-button" data-ui="options">Sound, comfort & co-op</button><button class="yb-text-button" data-ui="device">Device check</button><button class="yb-text-button" data-ui="title">Title screen</button></section>`;}
-  function showMap(){saveSuspend();lastState=state;state="map";syncState();const medals=Object.values(progress.courses).reduce((n,r)=>n+r.medals,0);
-    overlay.innerHTML=`<section class="yb-map" role="dialog" aria-modal="true" aria-label="Course map"><div class="yb-map-heading"><div><div class="yb-kicker">THE SOFT GRID</div><h2>The patchwork map</h2></div><span>${medals} / 18 ✦</span></div><div class="yb-links"><button class="yb-secondary" data-ui="runs">Daily & trials ↗</button><button class="yb-secondary" data-ui="wardrobe">Wardrobe · ${progress.wardrobe.buttons}</button></div><p>Finish a course to open the next. Spools stay in your collection across finished runs. Loose pink-and-blue threads lead to hidden rooms and ribbon exits. Explore first; chase a clean time when you’re ready.</p><div class="yb-course-grid">${COURSES.map((c,n)=>{
-      const record=progress.courses[c.level.id],unlocked=n===0||!!progress.courses[COURSES[n-1].level.id];
-      return `<button class="yb-course-card ${c.theme} ${record?'completed':''}" data-course="${n}" ${unlocked?'':'disabled'}><span class="yb-course-no">${c.number} <i>${unlocked?(record?'WOVEN':'EXPLORE'):'LOCKED'}</i></span><strong>${c.level.name}</strong><span class="yb-course-desc">${c.subtitle}</span><span class="yb-course-bottom">${record?`<b>${'✦'.repeat(record.medals)}${'◇'.repeat(3-record.medals)}</b><span>${record.revision===ROUTE_REVISION&&record.timeEligible!==false?time(record.time):"Completed"} · ${record.spools}/3 spools · ${record.discoveries?.length??0}/2 secrets</span>`:`<b>◇ ◇ ◇</b><span>${unlocked?'Ready when you are':'Finish the previous course'}</span>`}</span></button>`;
-    }).join('')}</div><button class="yb-secondary" data-ui="encounter">The Mending Room · ${progress.tanglekeeper?"Mender’s crest earned ✦":"optional Tanglekeeper duet"}</button><p class="yb-help">Best stomp chain: ${progress.bestChain??0}. The Mending Room has unlimited retries and preserves your adventure resume.</p><button class="yb-secondary" data-ui="circle">The Sewing Circle · village & patterns ✿</button><button class="yb-text-button" data-ui="map-back">← ${lastState==='pause'?'Back to pause':'Back to title'}</button></section>`;
+  function showMap(){
+    saveSuspend();refresh();
+    if(state!=="map")lastState=state;
+    state="map";syncState();
+    overlay.innerHTML=mapPage(progress,lastState==="pause");
   }
   function showOptions(){
+    if(state!=="pause"){state="map";syncState();}
     const wasPlaying=state==="pause",p=progress.preferences,c=p.comfort;
     const check=(key:string,label:string,on:boolean,comfort=false)=>`<label>${label}<input data-${comfort?"comfort":"pref"}="${key}" type="checkbox" ${on?"checked":""}></label>`;
     const volume=(key:string,label:string,value:number)=>`<label>${label}<input data-volume="${key}" type="range" min="0" max="1" step=".05" value="${value}" aria-label="${label}"><output>${Math.round(value*100)}%</output></label>`;
@@ -318,6 +350,9 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     if($("[data-hud=spools]").innerHTML!==spoolMarkup)$("[data-hud=spools]").innerHTML=spoolMarkup;
     $("[data-hud=time]").textContent=time(sim.tick*1000/60);
     $("[data-hud=retry]").textContent=sim.cfg.checkpointRetries?`${retries} re-stitch${retries===1?'':'es'}`:`${s.threads} life-threads`;
+    if(special==="endless"){
+      $("[data-hud=retry]").textContent=total(weave,flourish.summary(),s.buttons).toLocaleString("en-US")+" pts";
+    }
     $("[data-hud=mode]").textContent=runCoop?'Player 2':({follow:'Following',lead:'Leading',hold:'Holding',save:'Rescuing',mimic:'Mirroring'}[mode]);
     const st=sim.strands[renderer.localSeat];
     const ring=autoTarget(sim,renderer.localSeat),latched=st.phase==="latched";
@@ -327,7 +362,8 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     $(".yb-yarn span").textContent=onHandle?"TUG":latched?"REEL":"YARN";
     $(".yb-yarn").setAttribute("aria-label",onHandle?"Tug shell with yarn":latched?"Reel yarn or release":"Latch highlighted ring");
     $("[data-hud=yarn]").textContent=s.buddy.catcher?"Safe catch!":
-      latched?"Jump to sling":ring?"Tap to latch · hold to reel":runCoop?"Buddy line automatic":"Tap Circuit to wait";
+      latched?"Slide to Jump to sling":ring?progress.preferences.toggleYarn?"Tap to reel · tap to let go":"Tap to latch · hold to reel":
+      runCoop?"Buddy line automatic":mode==="hold"?"Tap Circuit to follow":"Tap Circuit to wait";
     if(onHandle)$("[data-hud=yarn]").textContent=encounterCue(encounter!);
     const status=yarnStatus(sim,input.pullRequested("stitch"),mode==="hold");
     const cue=$("[data-hud=state]");cue.textContent=`${status.symbol}  ${status.text}`;
@@ -348,6 +384,18 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     if(index<0){
       runActive=false;state="result";syncState();
       overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Practice complete"><div class="yb-kicker">A LITTLE PRACTICE, A LOT OF PLAY</div><h2>Finding your rhythm.</h2><p>You and Circuit made it together. Your adventure resume is waiting.</p><button class="yb-primary" data-ui="practice">Play in the Sewing Circle again ↗</button><button class="yb-secondary" data-ui="title">Back to adventure</button></section>`;
+      return;
+    }
+    if(special==="endless"){
+      const won=result==="complete",style=flourish.summary();
+      refresh();
+      const out=settle(progress.weave,weave,course.level.id,won,stats,style,
+        sim.threadFound,sim.snapshot().discoveries.includes("pocket"));
+      settled={score:out.score,bestChain:out.bestChain,stars:out.stars};
+      nextStretch=won?out.next:null;
+      if(out.gift)reward(progress.wardrobe,"quilt-"+out.patch,2);
+      runActive=false;save();state="result";syncState();
+      overlay.innerHTML=legPage(weave,out,won,style.points);
       return;
     }
     if(special){
@@ -397,12 +445,13 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     <button class="yb-primary" data-ui="${won&&index<5?'next':won?'map':'retry'}">${won&&index<5?'On to the next adventure':won?'Return to the patchwork map':'Try again'} <span>↗</span></button><button class="yb-secondary" data-ui="retry">${won?'One more run':'Replay this course'}</button><button class="yb-text-button" data-ui="title">Title screen</button></section>`;
   }
   function handleEvents(events:SimEvent[]){
+    flourish.step(sim,events);
     audio.phrase=director.listen(sim.tick,sim.bodies.stitch.pos.x,events);
     const pack=packById(currentCourse().theme==="night"?'nightmarket':currentCourse().theme==="copper"?'tracework':'stockinette');
     let cue:ReturnType<typeof eventCue>=null;
     for(const e of events){
       journey.record(sim,e);
-      const quip=remember(progress.memory,currentCourse().level.id,e.type==="unraveled"?journey.losses.at(-1)?.x??sim.bodies.stitch.pos.x:sim.bodies.stitch.pos.x,e);
+      const quip=special==="endless"?"":remember(progress.memory,currentCourse().level.id,e.type==="unraveled"?journey.losses.at(-1)?.x??sim.bodies.stitch.pos.x:sim.bodies.stitch.pos.x,e);
       if(quip&&!runCoop)announce("Circuit · "+quip,2.3,e.type==="buddyCaught"?4:2);
       const next=eventCue(e);if(next&&(!cue||next.priority>cue.priority))cue=next;
       audio.play(e,pack);
@@ -450,11 +499,12 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   }
   let manual=false,fraction=0;
   const describe=()=>JSON.stringify({
+    weave:special==="endless"?{...weave,...(sim.outcome&&settled?settled:{score:total(weave,flourish.summary(),sim.snapshot().buttons)}),task:task(weave)}:null,
     tier:progress.preferences.lowPower?30:60,matchId:log.lastId,seat:renderer.localSeat,online:!!room,runKind:special,first,attempts:progress.attempts,circuitScreen:renderer.toClient(bodyCenter(sim.bodies.circuit)),state,course:currentCourse().level.name,index,seed:runSeed,tick:sim.tick,
     coordinates:"world pixels from top left, +x right +y down, 60 Hz",
     bodies:sim.bodies,strands:sim.strands,buddy:sim.buddy,aim:autoTarget(sim,renderer.localSeat),
     threadFound:sim.threadFound,memory:progress.memory,world:sim.snapshot(),goal:sim.level.looms,terminals:sim.level.terminals,
-    outcome:sim.outcome,hash:sim.hash(),journey,mode,phrase:audio.phrase,
+    outcome:sim.outcome,hash:sim.hash(),journey,flourish:flourish.summary(),mode,phrase:audio.phrase,
     device:device.report(root.clientWidth,root.clientHeight,window.devicePixelRatio,input.activePointers)
   });
   window.render_game_to_text=describe;
@@ -484,6 +534,12 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     nextDraw=nextDraw&&now-nextDraw<interval?nextDraw+interval:now+interval;
     if(disposed)return;const frameStart=performance.now(),wasPlaying=state==="playing";let steps=0;
     const dt=Math.min(.08,(now-(last||now))/1000);last=now;
+    if(drawCover&&$(".yb-home")){
+      if(lights)lights.draw(sim,currentCourse().theme,false);
+      if(!progress.preferences.reduced&&!manual)drawCover(Math.floor(now/40)*2.4);
+      if(!manual)frame=requestAnimationFrame(frameLoop);
+      return;
+    }
     input.gamepads(runCoop);
     if(state==="playing"){
       if(room)room.controls(input,sim,renderer.localSeat);
@@ -493,6 +549,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
         acc-=1/60;
         tickGame();
       }
+      flourish.paint(tally,progress.preferences.reduced);
       const at=bodyCenter(sim.bodies.stitch);let nearest=-1;
       for(const key of Object.keys(currentCourse().level.signs??{})){const col=Number(key);if(at.x>=col*16&&at.x<(col+10)*16)nearest=col;}
       if(index===-1){
@@ -532,12 +589,34 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     else if((action==="host-stitch"||action==="host-circuit")&&roomsEnabled()){
       void audio.resume();pair({type:"create",seat:action==="host-stitch"?"stitch":"circuit",index:Number($<HTMLSelectElement>("[data-room-course]").value)});
     }
-    else if(action==="wardrobe"||el.dataset.item){
-      refresh();if(el.dataset.item){buyOrWear(progress.wardrobe,el.dataset.item,patterns());save();}
-      renderer.outfit=appearance(progress.wardrobe);
-      overlay.innerHTML=wardrobePage(progress.wardrobe,patterns());
+    else if(action==="endless"||action==="weave-shuffle")showWeave();
+    else if(action==="weave-start"||action==="weave-record"){
+      weave=beginWeave(validSeed(el.dataset.route)?el.dataset.route:weave.seed);
+      start(0,"endless");
+    }else if(action==="weave-continue"&&progress.weave.saved){
+      weave={...progress.weave.saved};start(0,"endless");
+    }else if((action==="weave-next"||action==="weave-scenic")&&nextStretch){
+      weave={...nextStretch,path:action==="weave-next"?"blue":"red"};
+      progress.weave.saved={...weave};save();
+      start(0,"endless");
+    }else if(action==="weave-link"){
+      const link=new URL(location.pathname,location.origin);
+      link.searchParams.set("weave",weave.seed);
+      const showURL=()=>{
+        const input=document.createElement("input");
+        input.readOnly=true;input.value=link.href;input.setAttribute("aria-label","Route link");
+        el.replaceWith(input);input.select();
+      };
+      if(navigator.clipboard?.writeText)void navigator.clipboard.writeText(link.href).then(()=>el.textContent="Link copied",showURL);
+      else showURL();
+    }
+    else if(action==="wardrobe"){
+      state="map";syncState();
+      mountWardrobe(overlay,()=>{refresh();return {w:progress.wardrobe,patterns:patterns()};},
+        ()=>{save();renderer.outfit=appearance(progress.wardrobe);});
     }else if(action==="runs"){
-      refresh();overlay.innerHTML=challengePage(progress,new Date());overlay.scrollTop=0;
+      refresh();state="map";syncState();
+      overlay.innerHTML=challengePage(progress,new Date());
     }else if(action==="daily"||action==="remix"||action==="trial"){
       extra=($<HTMLSelectElement>("[data-rule]").value||undefined) as Modifier|undefined;
       if(action==="daily"&&navigator.locks){
@@ -562,7 +641,10 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       agentInput=emptyInput(sim.tick+1);renderer.reset(sim);resume();updateHud();
       if(sim.outcome)finish();else announce("Back at the loom. Collected treasures are still yours.",2);
     }
-    else if(action==="retry")start(index,special);else if(action==="next")start(Math.min(5,index+1));
+    else if(action==="retry"){
+      if(special==="endless")weave=beginWeave(weave.seed);
+      start(index,special);
+    }else if(action==="next")start(Math.min(5,index+1));
     else if(action==="map")showMap();else if(action==="map-back"){if(lastState==='pause')showPause();else showTitle();}
     else if(action==="title")showTitle();else if(action==="options")showOptions();else if(action==="pause-options-back")showPause();
     else if(action==="device")showDevice();
@@ -610,8 +692,10 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   window.addEventListener("blur",blur);window.addEventListener("pagehide",blur);document.addEventListener("visibilitychange",visibility);
   const observer=new ResizeObserver(()=>{renderer.resize();settings.resize();});observer.observe($(".yb-arena"));observer.observe(root);
   showTitle();renderer.resize();applyPreferences();frame=requestAnimationFrame(frameLoop);
+  const invite=new URLSearchParams(location.search).get("weave");
   const code=new URLSearchParams(location.hash.slice(1)).get("duet");
   if(opts.cabinet){opts.cabinet.ready();start(0);}
+  else if(validSeed(invite))showWeave(invite);
   else if(roomsEnabled()&&code&&/^[A-Z0-9]{6}$/.test(code)){
     history.replaceState(null,"",location.pathname+location.search);
     state="map";syncState();pair({type:"join",code});

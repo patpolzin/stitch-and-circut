@@ -12,7 +12,7 @@ const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const logDir = fileURLToPath(new URL("../build/", import.meta.url));
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
-  ".txt": "text/plain", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml",
+  ".woff2": "font/woff2", ".txt": "text/plain", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".ico": "image/x-icon",
 };
 

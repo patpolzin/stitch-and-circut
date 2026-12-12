@@ -1,3 +1,4 @@
+import {endlessCourse,parseLegSeed} from "../../levels/endless";
 import { COURSES, MENDING_ROOM, PLAYGROUND, ADVENTURE_MOVEMENT, ADVENTURE_SLIDERS } from "../../levels/yarnbound";
 import { StitchSim } from "../../sim/sim";
 import { validBadge, type BadgeId } from "../../sim/equipment";
@@ -9,7 +10,7 @@ interface Header {
   gameId:string; revision:number; seed:string; course:string; coop:boolean;
   settings:{
     checkpoint?:unknown; challenge?:boolean; badge?:BadgeId;
-    runKind?:"daily"|"trial"|"remix"|null; modifier?:Modifier;
+    runKind?:"endless"|"daily"|"trial"|"remix"|null; modifier?:Modifier;
   };
 }
 interface Frame {
@@ -22,11 +23,14 @@ function recreate(header:Header):StitchSim {
   const {seed,settings,coop}=header;
   if(header.gameId!=="stitch_circuit"||header.revision!==ROUTE_REVISION)throw Error("Unsupported game or course revision");
   if(typeof seed!=="string"||typeof coop!=="boolean"||!validBadge(settings.badge??"none"))throw Error("Invalid match settings");
-  const base=[...COURSES,PLAYGROUND,MENDING_ROOM].find(c=>c.level.id===header.course);
+  const route=settings.runKind==="endless"?parseLegSeed(seed):null;
+  if(settings.runKind==="endless"&&!route)throw Error("Invalid weave seed");
+  const base=route?endlessCourse(route.seed,route.leg):[...COURSES,PLAYGROUND,MENDING_ROOM].find(c=>c.level.id===header.course);
+  if(base&&base.level.id!==header.course)throw Error("Wrong leg");
   if(!base)throw Error("Unknown course");
   const kind=settings.runKind;
   const course=kind==="remix"||kind==="daily"?variant(base,seed,kind,kind==="remix"?settings.modifier:undefined):base;
-  const sim=new StitchSim({seed,level:course.level,aiPartner:!coop,startThreads:kind?1:5,
+  const sim=new StitchSim({seed,level:course.level,aiPartner:!coop,startThreads:kind?1:5,singleLife:kind==="endless",
     movement:ADVENTURE_MOVEMENT,sliders:{...ADVENTURE_SLIDERS},badge:settings.badge??"none",
     checkpointRetries:!settings.challenge});
   if(settings.checkpoint&&!sim.restoreCheckpoint(settings.checkpoint))throw Error("Invalid resume point");

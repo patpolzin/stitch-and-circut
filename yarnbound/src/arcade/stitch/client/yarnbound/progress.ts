@@ -1,3 +1,4 @@
+import {readBook,mergeBook,type WeaveBook} from "./weave";
 import {parseWardrobe,type Wardrobe} from "./wardrobe";
 import {readAttempts,type Attempts} from "./challenge";
 import {readMemories,type Memories} from "./memories";
@@ -19,14 +20,15 @@ export type Preferences = {
   lowPower:boolean; waitAtStart:boolean; toggleYarn:boolean; largeText:boolean; leftHanded:boolean; togglePull:boolean; trail:boolean; timer:boolean;
   comfort:Comfort; badge:BadgeId;
 };
-export type Progress = {wardrobe:Wardrobe;attempts:Attempts;memory:Memories;courses:Record<string,RecordRun>;preferences:Preferences; tanglekeeper?:boolean; bestChain?:number};
+export type Progress = {weave:WeaveBook;wardrobe:Wardrobe;attempts:Attempts;memory:Memories;courses:Record<string,RecordRun>;preferences:Preferences; tanglekeeper?:boolean; bestChain?:number};
 
 export function parseProgress(raw:string|null):Progress {
-  const result:Progress={wardrobe:parseWardrobe(null),attempts:{},memory:readMemories(),courses:{},preferences:{sound:true,reduced:false,coop:false,challenge:false,
+  const result:Progress={weave:readBook(null),wardrobe:parseWardrobe(null),attempts:{},memory:readMemories(),courses:{},preferences:{sound:true,reduced:false,coop:false,challenge:false,
     lowPower:false,waitAtStart:false,toggleYarn:false,largeText:false,leftHanded:false,togglePull:false,trail:false,timer:true,badge:"none",comfort:defaultComfort()}};
   try {
     const d=JSON.parse(raw??"null");if(!d||typeof d!=="object")return result;
     result.wardrobe=parseWardrobe(d.wardrobe);result.attempts=readAttempts(d.attempts);
+    result.weave=readBook(d.weave);
     result.memory=readMemories(d.memory);
     result.tanglekeeper=d.tanglekeeper===true;
     result.bestChain=Number.isInteger(d.bestChain)?Math.max(0,Math.min(9,d.bestChain)):0;
@@ -81,6 +83,7 @@ export function trailAt(trail:TracePoint[]|undefined,tick:number):{x:number;y:nu
 /** Reconcile earned progress when another tab saved since the last read.
  * Never replace the preferences object held by the touch editor. */
 export function reconcile(p:Progress,newer:Progress,previous:Progress){
+  mergeBook(p.weave,newer.weave,previous.weave);
   p.tanglekeeper ||= newer.tanglekeeper;
   p.bestChain=Math.max(p.bestChain??0,newer.bestChain??0);
   for(const [key,n] of Object.entries(newer.attempts)){
