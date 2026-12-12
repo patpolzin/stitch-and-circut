@@ -14,8 +14,8 @@ export const lobby=()=>`<section class="yb-panel" role="dialog" aria-label="Pair
   <div class="yb-kicker">PRIVATE DUET</div><h2>Pair phones</h2>
   <p>Choose your part. Share the link with a friend on this network. Keep both screens awake.</p>
   <select aria-label="Course" data-room-course>${COURSES.map((c,i)=>`<option value="${i}">${c.level.name}</option>`).join("")}</select>
-  <button class="yb-primary" data-ui="host-stitch">Play Stitch ↗</button>
-  <button class="yb-secondary" data-ui="host-circuit">Play Circuit ↗</button>
+  <button class="yb-primary" data-ui="host-stitch">Play Stitch →</button>
+  <button class="yb-secondary" data-ui="host-circuit">Play Circuit →</button>
   <button class="yb-text-button" data-ui="leave">Back</button></section>`;
 
 // Both phones use the first control layout. Only the server assigns its seat

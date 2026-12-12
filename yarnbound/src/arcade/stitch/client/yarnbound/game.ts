@@ -73,7 +73,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
   let sim:StitchSim,brain:AgentBrain,agentInput:InputState=emptyInput(1);
   let trail:TracePoint[]=[],retries=0,frame=0,last=0,acc=0,disposed=false,hudTick=-1,toastUntil=0,toastText="",toastPriority=0,lastSign=-1;
   let lastCheckpoint=-1,resultShown=false,mode:AgentMode="follow",lastReport:AdventureReport|null=null;
-  root.innerHTML=`<header class="yb-top"><a class="yb-wordmark" href="#" aria-label="Stitch and Circuit title screen"><span class="yb-brandmark">${icon("yarn")}</span><span>stitch <i>&</i> circuit<small>YARNBOUND</small></span></a><div class="yb-top-actions"><span class="yb-course-label">A CUTSTONE ADVENTURE</span><button data-ui="sound" class="yb-icon-btn" aria-label="Toggle sound">${icon("sound")}</button><button data-ui="fullscreen" class="yb-icon-btn" aria-label="Enter fullscreen">${icon("expand")}</button><button data-ui="options" class="yb-icon-btn yb-home-options" aria-label="Play options">${symbol("options")}</button><button data-ui="pause" class="yb-icon-btn yb-pause" aria-label="Pause game">${icon("pause")}</button></div></header>
+  root.innerHTML=`<header class="yb-top"><a class="yb-wordmark" href="#" aria-label="Stitch and Circuit title screen"><span class="yb-brandmark">${icon("yarn")}</span><span>stitch <i>&</i> circuit<small>YARNBOUND</small></span></a><div class="yb-top-actions"><span class="yb-course-label">A CUTSTONE ADVENTURE</span><button data-ui="sound" class="yb-icon-btn" aria-label="Toggle sound">${icon("sound")}</button><button data-ui="fullscreen" class="yb-icon-btn" aria-label="Enter fullscreen">${icon("expand")}</button><button data-ui="home-options" class="yb-icon-btn yb-home-options" aria-label="Play options">${symbol("options")}</button><button data-ui="pause" class="yb-icon-btn yb-pause" aria-label="Pause game">${icon("pause")}</button></div></header>
     <main class="yb-arena"><canvas class="yb-canvas" aria-label="Stitch and Circuit platforming world"></canvas>
     <div class="yb-hud"><div class="yb-counter">${icon("button")}<b data-hud="buttons">0</b><span class="yb-counter-divider"></span><span class="yb-spools" data-hud="spools"></span></div><div class="yb-clock"><b data-hud="time">0:00</b><span data-hud="retry">0 re-stitches</span></div></div>
     <div class="yb-course-ribbon"><span data-hud="number">01</span><b data-hud="name">Buttonwood Meadow</b></div>
@@ -295,7 +295,25 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       overlay.innerHTML='<section class="yb-panel"><h2>Thread held.</h2><button class="yb-primary" data-ui="resume">Resume</button><button class="yb-secondary" data-ui="exit">Exit to hall</button></section>';
       return;
     }
-    overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Game paused"><div class="yb-kicker">TAKE A BREATHER</div><h2>Thread held.</h2><p>Your adventure will be right here.</p><button class="yb-primary" data-ui="resume">Keep going <span>↗</span></button><button class="yb-secondary" data-ui="map">Patchwork map</button><button class="yb-secondary" data-ui="checkpoint" ${special?"hidden":""}>Retry from checkpoint</button><button class="yb-text-button" data-ui="retry">Restart whole course</button><button class="yb-text-button" data-ui="options">Sound, comfort & co-op</button><button class="yb-text-button" data-ui="device">Device check</button><button class="yb-text-button" data-ui="title">Title screen</button></section>`;}
+    const goal=special==="endless"?task(weave):null;
+    const title=goal?"Stretch "+weave.leg+" · "+weave.seed:special||"Thread held";
+    overlay.innerHTML=`<section class="yb-panel pause-sheet" role="dialog" aria-modal="true" aria-label="Game paused">
+      <div class="yb-kicker">${title.toUpperCase()}</div>
+      <h2>${escape(currentCourse().level.name)}</h2>
+      <p>${goal?goal.text+" · +"+goal.bonus:runCoop?"Playing together":special?"Solo with Circuit":"Tap Circuit to wait. Swipe from Circuit to send them ahead."}</p>
+      <button class="yb-primary" data-ui="resume">Keep going <span>→</span></button>
+      <div class="seam-actions">
+        <button class="yb-secondary" data-ui="map">Map</button>
+        ${special?"":'<button class="yb-secondary" data-ui="checkpoint">Checkpoint</button>'}
+        <button class="yb-secondary" data-ui="options">Options</button>
+      </div>
+      <div class="seam-actions">
+        <button class="yb-text-button" data-ui="retry">${goal?"Restart weave":special==="daily"?"Practice daily":"Restart"}</button>
+        <button class="yb-text-button" data-ui="device">Device check</button>
+        <button class="yb-text-button" data-ui="title">Title screen</button>
+      </div>
+    </section>`;
+  }
   function showMap(){
     saveSuspend();refresh();
     if(state!=="map")lastState=state;
@@ -311,9 +329,9 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     overlay.innerHTML=`<section class="yb-panel yb-options" role="dialog" aria-modal="true" aria-label="Play options"><div class="yb-kicker">MAKE YOURSELF AT HOME</div><h2>Play your way.</h2>
       <details open><summary>Controls & partnership</summary>
       <p class="yb-help">Tap Yarn to latch. Hold to climb, then lift to release. Jump from a ring to sling forward. From a standstill, swipe down on Jump to drop through a thin shelf.</p>
-      <p class="yb-help">Jump from a waiting partner’s helmet for extra height.</p>
-      <button class="yb-secondary" data-setting="bindings">Keyboard & controller bindings <span>↗</span></button>
-      <button class="yb-secondary" data-setting="touch">Arrange touch controls <span>↗</span></button>
+      <p class="yb-help">Slide from Yarn to Jump for a sling. Jump from a waiting partner’s helmet for extra height.</p>
+      <button class="yb-secondary" data-setting="bindings">Keyboard & controller bindings <span>→</span></button>
+      <button class="yb-secondary" data-setting="touch">Arrange touch controls <span>→</span></button>
       ${check("leftHanded","Mirror automatic controls",p.leftHanded)}${check("toggleYarn","Tap to reel, tap again to release",p.toggleYarn)}
       ${check("waitAtStart","Circuit waits at the start until tapped",p.waitAtStart)}
       <label>Play with <select data-pref="coop"><option value="false" ${!p.coop?'selected':''}>Circuit, your AI friend</option><option value="true" ${p.coop?'selected':''}>A local second player</option></select></label>
@@ -331,7 +349,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       <p class="yb-help" data-badge-description>${BADGES[p.badge].description} Badges apply to both friends next course. All badges keep exploration rewards; clean-time medals and trails use Original stitch.</p>
       <label>Next course mode <select data-pref="challenge"><option value="false" ${!p.challenge?'selected':''}>Adventure · unlimited retries</option><option value="true" ${p.challenge?'selected':''}>Challenge · 5 life-threads</option></select></label>
       <p class="yb-help">Progress and a checkpoint resume save on this device.${storageAvailable?'':' Saving is unavailable in this browser session.'} Resuming keeps treasures and elapsed play time; enemies reset. Clean speed records require a fresh uninterrupted run.</p></details>
-      ${opts.assetBase&&!opts.cabinet?'<a class="yb-text-button" href="./NOTICE.txt" target="_blank" rel="noopener">Credits &amp; licenses ↗</a>':""}
+      ${opts.assetBase&&!opts.cabinet?'<a class="yb-text-button" href="./NOTICE.txt" target="_blank" rel="noopener">Credits &amp; licenses →</a>':""}
       <button class="yb-primary" data-ui="${wasPlaying?'pause-options-back':'title'}">All set <span>✓</span></button></section>`;
   }
   function updateHud(){
@@ -374,16 +392,23 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     if(!sim.outcome||resultShown)return;resultShown=true;
     const {result,stats}=sim.outcome,course=currentCourse(),spools=stats.spools??0;
     log.end(result);
+    const purse=progress.wardrobe.buttons;
+    const highlights=()=>{
+      const gain=progress.wardrobe.buttons-purse,style=flourish.summary();
+      const items=[style.points?style.points+" style pts":"",style.best>1?"×"+style.best+" chain":"",
+        stats.saves?stats.saves+" "+(stats.saves===1?"rescue":"rescues"):"",gain>0?"+"+gain+" wardrobe buttons":""].filter(Boolean);
+      return items.length?`<div class="weave-bonus">${items.join(" · ")}</div>`:"";
+    };
     if(index===-2){
       if(result==="complete")progress.tanglekeeper=true;
       progress.bestChain=Math.max(progress.bestChain??0,stats.bestChain??0);save();
       runActive=false;state="result";syncState();
-      overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Tanglekeeper result"><div class="yb-kicker">THREE KNOTS. TWO FRIENDS.</div><h2>A gentler giant.</h2><p>You and Circuit untangled the Tanglekeeper. The Mender’s crest is yours.</p><div class="yb-medals" aria-label="Mender’s crest earned">✦</div><p class="yb-help">Best stomp chain: ${stats.bestChain??0}. Your adventure resume is waiting.</p><button class="yb-primary" data-ui="encounter">One more duet ↗</button><button class="yb-secondary" data-ui="map">Return to the patchwork map</button></section>`;
+      overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Tanglekeeper result"><div class="yb-kicker">THREE KNOTS. TWO FRIENDS.</div><h2>A gentler giant.</h2><p>You and Circuit untangled the Tanglekeeper. The Mender’s crest is yours.</p><div class="yb-medals" aria-label="Mender’s crest earned">✦</div><p class="yb-help">Best stomp chain: ${stats.bestChain??0}. Your adventure resume is waiting.</p><button class="yb-primary" data-ui="encounter">One more duet →</button><button class="yb-secondary" data-ui="map">Return to the patchwork map</button></section>`;
       return;
     }
     if(index<0){
       runActive=false;state="result";syncState();
-      overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Practice complete"><div class="yb-kicker">A LITTLE PRACTICE, A LOT OF PLAY</div><h2>Finding your rhythm.</h2><p>You and Circuit made it together. Your adventure resume is waiting.</p><button class="yb-primary" data-ui="practice">Play in the Sewing Circle again ↗</button><button class="yb-secondary" data-ui="title">Back to adventure</button></section>`;
+      overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-modal="true" aria-label="Practice complete"><div class="yb-kicker">A LITTLE PRACTICE, A LOT OF PLAY</div><h2>Finding your rhythm.</h2><p>You and Circuit made it together. Your adventure resume is waiting.</p><button class="yb-primary" data-ui="practice">Play in the Sewing Circle again →</button><button class="yb-secondary" data-ui="title">Back to adventure</button></section>`;
       return;
     }
     if(special==="endless"){
@@ -415,8 +440,9 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       runActive=false;save();state="result";syncState();
       overlay.innerHTML=`<section class="yb-panel" role="dialog" aria-label="Run complete"><div class="yb-kicker">${special==="daily"?first?"FIRST ATTEMPT":"PRACTICE":special.toUpperCase()}</div>
         <h2>${win?(stats.timeMs/1000).toFixed(2)+" s":"Thread slipped!"}</h2>
-        <p>${course.level.name} · ${progress.wardrobe.buttons} buttons</p>
-        <button class="yb-primary" data-ui="runs">More runs ↗</button>
+        <p>${course.level.name}</p>${highlights()}
+        <button class="yb-secondary" data-ui="retry">${special==="daily"?"Practice daily":"Run again"} →</button>
+        <button class="yb-primary" data-ui="runs">More runs →</button>
         <button class="yb-secondary" data-ui="title">Title screen</button></section>`;
       return;
     }
@@ -438,11 +464,12 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     }
     const won=result==="complete",collection=progress.courses[course.level.id]?.spools??(won?spools:0),swift=!!progress.courses[course.level.id]?.swift;
     overlay.innerHTML=`<section class="yb-panel yb-result" role="dialog" aria-modal="true" aria-label="Course result"><div class="yb-kicker">${won?(index===5?'THE TAPESTRY IS HOME':'ANOTHER PIECE, WOVEN TOGETHER'):'A LITTLE THREAD BREAK'}</div><div class="yb-medals">${won?'✦'.repeat(medals)+'◇'.repeat(3-medals):icon('spool')}</div><h2>${won?(index===5?'Beautifully tangled.':'Made it. Together.'):'Let’s re-stitch.'}</h2><p>${won?escape(course.level.name):'A fresh spool and another chance.'}</p><div class="yb-result-stats"><div><strong>${time(stats.timeMs)}</strong><span>${best?'Personal best':resumedRun?'Resumed run':sim.cfg.badge!=="none"?'Badge run':'Time'}</span></div><div><strong>${spools}/3</strong><span>Spools this run</span></div><div><strong>${stats.deaths}</strong><span>Re-stitches</span></div></div>
+    ${highlights()}
     ${won&&index===5?sampler(progress)+"<p>Stitch lifted the last corner. Circuit fastened it with a tiny screw. That night, the whole Circle slept under a sky they’d made together.</p>":""}
     ${won?'<button class="yb-secondary" data-ui="circle">'+(index===0?"Read Pip’s letter":"Visit the Sewing Circle")+' <span>✿</span></button>':""}
     <ul class="yb-goals"><li class="${won?'done':''}">Reach the home loom together <span>${won?'✓':'○'}</span></li><li class="${collection===3?'done':''}">Golden spool collection <span>${collection===3?'✓':collection+'/3'}</span></li><li class="${swift?'done':''}">Original stitch · no re-stitches in ${course.par} seconds <span>${swift?'✓':'○'}</span></li></ul>
-    <p class="yb-help">Best stomp chain: ${stats.bestChain??0}. ${won?`${progress.courses[course.level.id].discoveries?.length??0} / 2 secrets found. `:""}${won?(progress.courses[course.level.id].spools<3?"Next discovery: try the upper stitched paths. Your collected spools are banked.":!progress.courses[course.level.id].swift?"Your spool collection is complete. Try a clean time on the quicker route.":"All three goals woven. Try racing your best clean trail in Play options."):"Try Adventure mode for unlimited checkpoint retries."}</p>
-    <button class="yb-primary" data-ui="${won&&index<5?'next':won?'map':'retry'}">${won&&index<5?'On to the next adventure':won?'Return to the patchwork map':'Try again'} <span>↗</span></button><button class="yb-secondary" data-ui="retry">${won?'One more run':'Replay this course'}</button><button class="yb-text-button" data-ui="title">Title screen</button></section>`;
+    <p class="yb-help">${won?`${progress.courses[course.level.id].discoveries?.length??0} / 2 secrets found. `:""}${won?(progress.courses[course.level.id].spools<3?"Try the upper paths for more spools. You keep every one you find.":!progress.courses[course.level.id].swift?"Your spool collection is complete. Try a clean time on the quicker route.":"All three goals woven. Try racing your best clean trail in Play options."):"Try Adventure mode for unlimited checkpoint retries."}</p>
+    <button class="yb-primary" data-ui="${won&&index<5?'next':won?'map':'retry'}">${won&&index<5?'Next course':won?'Return to the patchwork map':'Try again'} <span>→</span></button>${won?'<button class="yb-secondary" data-ui="retry">One more run</button>':''}<button class="yb-text-button" data-ui="title">Title screen</button></section>`;
   }
   function handleEvents(events:SimEvent[]){
     flourish.step(sim,events);
@@ -462,7 +489,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       if(e.type==="saved")announce(e.by==="self"?"Caught the thread. Nice save!":"That’s what friends are for. Saved!",2.5);
       if(e.type==="spoolTaken"){announce(`${sim.snapshot().spoolsTaken.length} / 3 golden spools. A little treasure!`,2.5);audio.play({type:'threadRefilled',threads:1},pack);}
       if(e.type==="springBounced")audio.play({type:'jumped',body:e.body},pack);
-      if(e.type==="loomTouched"&&e.checkpoint!==lastCheckpoint){lastCheckpoint=e.checkpoint;if(!sim.level.looms[e.checkpoint].finish)announce("Checkpoint woven. Pause → Retry checkpoint if you need a fresh start.",2.5);}
+      if(e.type==="loomTouched"&&e.checkpoint!==lastCheckpoint){lastCheckpoint=e.checkpoint;if(!special&&!sim.level.looms[e.checkpoint].finish)announce("Checkpoint woven. Pause to retry from here.",2.5);}
       if(e.type==="skyThread"){
         announce("Sky thread found! A little piece of the torn sky.",3,3);
         audio.play({type:"threadRefilled",threads:1},pack);saveSuspend();
@@ -631,7 +658,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
     }else if(action==="practice")start(-1);
     else if(action==="encounter")start(-2);
     else if(action==="resume-saved")resumeSaved();
-    else if(action==="play")start(Math.min(COURSES.length-1,COURSES.findIndex(c=>!progress.courses[c.level.id])<0?0:COURSES.findIndex(c=>!progress.courses[c.level.id])));
+    else if(action==="play")start(suspended?.course??Math.min(COURSES.length-1,COURSES.findIndex(c=>!progress.courses[c.level.id])<0?0:COURSES.findIndex(c=>!progress.courses[c.level.id])));
     else if(action==="resume")resume();else if(action==="pause"){if(state==="playing")showPause();else if(state==="pause")resume();}
     else if(action==="checkpoint"){
       const retry={...emptyInput(sim.tick+1),retryPressed:true},other=emptyInput(sim.tick+1);
@@ -646,7 +673,7 @@ export function mountAdventure(root:HTMLElement,opts:{cabinet?:{matchId:string;r
       start(index,special);
     }else if(action==="next")start(Math.min(5,index+1));
     else if(action==="map")showMap();else if(action==="map-back"){if(lastState==='pause')showPause();else showTitle();}
-    else if(action==="title")showTitle();else if(action==="options")showOptions();else if(action==="pause-options-back")showPause();
+    else if(action==="title")showTitle();else if(action==="options"||action==="home-options")showOptions();else if(action==="pause-options-back")showPause();
     else if(action==="device")showDevice();
     else if(action==="copy-device"){
       const report=$<HTMLTextAreaElement>(".yb-device-report"),status=$("[data-copy-status]");
